@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+/* Hiệu ứng mở khung chat của CoachChatbot */
+@keyframes coach-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.coach-pop {
+  animation: coach-pop 160ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-pop {
+    animation: none;
+  }
+}
