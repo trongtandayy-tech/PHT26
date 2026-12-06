@@ -37,4 +37,4 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ['/dashboard/:path*', '/onboarding/:path*'] };
+export const config = { matcher: ['/dashboard/:path*', '/training/:path*', '/onboarding/:path*', '/nutrition/:path*'] };

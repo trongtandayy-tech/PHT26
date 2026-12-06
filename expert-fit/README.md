@@ -7,8 +7,11 @@ expert-fit/
 │  ├─ layout.tsx
 │  ├─ api/plan/route.ts       (ĐƯỜNG GHI DUY NHẤT: server tự tính phác đồ rồi lưu)
 │  ├─ api/chat/route.ts       (trợ lý PT AI)
+│  ├─ api/auth/send-otp/route.ts, verify-otp/route.ts (OTP đăng ký qua Gmail SMTP)
+│  ├─ api/auth/send-recovery-otp/route.ts (OTP khôi phục qua Gmail SMTP)
 │  ├─ auth/callback/route.ts  (xử lý link xác nhận email)
 │  ├─ login/page.tsx
+│  ├─ forgot-password/page.tsx, reset-password/page.tsx
 │  ├─ onboarding/page.tsx
 │  ├─ dashboard/page.tsx
 │  └─ privacy/page.tsx        (BẢN NHÁP, cần luật sư rà soát)
@@ -16,7 +19,7 @@ expert-fit/
 ├─ lib/expertCalculator.ts, planSchema.ts (Zod), planGuard.ts, supabaseClient.ts, supabaseAdmin.ts (server-only)
 │  ├─ exerciseLibrary.ts (dữ liệu bài tập), exerciseMedia.ts (URL video của BẠN)
 │  ├─ coachPrompt.ts (system prompt PT AI), chatSchema.ts, chatLimits.ts, rateLimit.ts, apiHelpers.ts
-│  └─ ai/provider.ts (gọi Gemini/OpenAI, server-only)
+│  └─ ai/provider.ts (gọi Gemini/OpenAI/OpenRouter, server-only)
 ├─ utils/exportUtils.ts
 ├─ middleware.ts              (Next 16: đổi tên thành proxy.ts)
 ├─ __tests__/calculator.test.ts, export.test.ts, api-plan.test.ts, security.test.ts, exercise.test.ts, OnboardingWizard.test.tsx, ExerciseLibrary.test.tsx
@@ -40,25 +43,39 @@ Trước khi đăng nhập được, bạn cần tạo dự án Supabase (supaba
 1. Chạy toàn bộ `supabase/schema.sql` trong Supabase SQL Editor (chạy lại nhiều lần được).
 2. Lấy `Project URL`, `anon key`, `service_role key` ở Project Settings → API, dán vào `.env.local`.
    `SUPABASE_SERVICE_ROLE_KEY` chỉ dùng ở server, không thêm tiền tố `NEXT_PUBLIC_`, không đưa lên git.
-3. Authentication → URL Configuration: thêm `http://localhost:3000/auth/callback` vào Redirect URLs.
-4. Tùy chọn: Authentication → Providers → Email, tắt "Confirm email" khi thử nghiệm để đăng ký xong dùng được ngay.
+3. Chạy `supabase/otp_verifications.sql` một lần trong Supabase SQL Editor.
+4. Thêm `GMAIL_USER` và `GMAIL_APP_PASSWORD` vào `.env.local`. Dùng Google App Password; không dùng mật khẩu Gmail thường.
+   Các giá trị này chỉ dùng ở API server, tuyệt đối không đặt tiền tố `NEXT_PUBLIC_` hoặc commit lên git.
+5. Authentication → Providers → Email: bật **Confirm email** để tài khoản chưa nhập OTP không thể đăng nhập trước khi xác minh.
+6. Authentication → URL Configuration: thêm `http://localhost:3001/auth/callback` vào Redirect URLs (dùng cho OAuth và luồng khôi phục mật khẩu).
+
+Đăng ký gửi OTP trực tiếp bằng Nodemailer/Gmail, lưu hash OTP trong Supabase 5 phút, giới hạn gửi lại 1 lần/phút và tối đa 5 lần/24 giờ, đồng thời giới hạn 5 lần nhập sai. Mã được xóa khỏi bản ghi sau khi sử dụng. Quên mật khẩu tạo OTP khôi phục qua Supabase Auth Admin rồi gửi qua Nodemailer/Gmail; không cần thêm bảng hay thay đổi schema cho luồng khôi phục.
+
+Nếu dự án đã có dữ liệu và trang dinh dưỡng báo schema chưa cập nhật, chỉ chạy
+`supabase/nutrition_journal_migration.sql` trong Supabase → SQL Editor. Migration này chỉ tạo/cập nhật
+các bảng nhật ký dinh dưỡng và chính sách truy cập; không xóa dữ liệu hồ sơ hiện có.
 
 Phiên bản đã ghim đúng như khi kiểm thử (build và test đều qua). Đặc biệt giữ `typescript` ở bản 5.x.
 
 ## Trợ lý huấn luyện viên AI (khung chat nổi)
-Nút chat vàng ở góc dưới bên phải trang phác đồ. Thêm MỘT trong hai khóa vào `.env.local` (chỉ dùng ở server):
+Nút chat vàng ở góc dưới bên phải trang phác đồ. Thêm khóa của một nhà cung cấp vào `.env.local` (chỉ dùng ở server):
 ```
 GEMINI_API_KEY=...        # lấy ở aistudio.google.com
 # hoặc
 OPENAI_API_KEY=...        # lấy ở platform.openai.com
+# hoặc
+OPENROUTER_API_KEY=...    # lấy ở openrouter.ai/settings/keys
 ```
-- Không đặt `AI_PROVIDER` thì dùng khóa nào có (ưu tiên Gemini). Muốn ép chọn: `AI_PROVIDER=openai`.
+- Để dùng model miễn phí qua OpenRouter, đặt `AI_PROVIDER=openrouter`; ứng dụng cố định router `openrouter/free` và không cho ghi đè model sang model trả phí.
+- Nếu không đặt `AI_PROVIDER`, hệ thống ưu tiên Gemini, sau đó OpenAI rồi OpenRouter. Hãy đặt rõ `AI_PROVIDER` để chọn đúng nhà cung cấp khi có nhiều khóa.
 - Tên model đổi thường xuyên nên cấu hình được: `GEMINI_MODEL` (mặc định `gemini-3.5-flash`), `OPENAI_MODEL`
   (mặc định `gpt-4.1-mini`). Nếu báo lỗi `ai_bad_request`, hãy kiểm tra tên model còn dùng được trong tài khoản của bạn.
+- OpenRouter Free không tính phí suy luận cho các model miễn phí, nhưng model được chọn tự động, hạn mức/độ sẵn sàng thay đổi và có thể chậm hoặc bị giới hạn. Chỉ phù hợp thử nghiệm; không đảm bảo chất lượng hay độ chính xác của tư vấn sức khỏe.
 - Bắt buộc đăng nhập; mỗi người dùng tối đa 8 tin/phút và 80 tin/ngày (bộ đếm nằm trong RAM của từng instance;
   chạy nhiều instance/serverless thì cần kho chung như Redis/Upstash để giới hạn chính xác).
 - Cuộc trò chuyện KHÔNG được lưu vào DB và không bị ghi log. Thông số phác đồ + tin nhắn được gửi tới nhà cung cấp AI
-  bên thứ ba, nên khung chat yêu cầu người dùng đồng ý một lần và trang `/privacy` đã có mục mô tả.
+  bên thứ ba; với OpenRouter Free, nhà cung cấp mô hình cuối cùng có thể thay đổi. Khung chat yêu cầu người dùng đồng ý trước
+  và trang `/privacy` mô tả việc chia sẻ này.
 - Phác đồ do client gửi lên chỉ được dùng dưới dạng số và nhãn chuẩn hóa; mọi chuỗi tự do bị loại khỏi prompt.
 
 ## Gắn video cho thư viện bài tập

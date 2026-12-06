@@ -82,6 +82,7 @@ export async function POST(request: Request) {
           height_cm: i.heightCm,
           goal: i.goal,
           sessions_per_week: i.sessionsPerWeek,
+          training_days: parsed.data.profile.trainingDays,
           activity_level: i.activityLevel,
           experience: i.experience,
           confidence_score: plan.confidence.score,
@@ -89,6 +90,7 @@ export async function POST(request: Request) {
           screening: true,
         },
         p_plan: plan,
+        p_training_days: parsed.data.profile.trainingDays,
       })
       .abortSignal(AbortSignal.timeout(RPC_TIMEOUT_MS));
 

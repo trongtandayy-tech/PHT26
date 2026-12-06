@@ -19,7 +19,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MAX_BODY_BYTES = 80_000; // 12.000 ký tự hội thoại (tối đa ~4 byte/ký tự) + planData
-const AI_TIMEOUT_MS = 25_000;
+const AI_TIMEOUT_MS = 55_000;
 
 function mapAiError(e: unknown): unknown {
   if (!(e instanceof AiProviderError)) return e;

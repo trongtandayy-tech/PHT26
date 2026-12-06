@@ -37,6 +37,7 @@ describe('POST /api/chat', () => {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon';
     process.env.GEMINI_API_KEY = GEMINI_KEY;
     delete process.env.OPENAI_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
     delete process.env.AI_PROVIDER;
     delete process.env.GEMINI_MODEL;
     state.user = { id: 'user-1' };
@@ -102,6 +103,23 @@ describe('POST /api/chat', () => {
       const body = await json(await call(ok));
       expect(body.reply).toBe('Từ OpenAI');
       expect(fetchMock.mock.calls[0][0]).toBe('https://api.openai.com/v1/chat/completions');
+    });
+
+    it('AI_PROVIDER=openrouter gọi router miễn phí khi được cấu hình tường minh', async () => {
+      delete process.env.GEMINI_API_KEY;
+      delete process.env.OPENAI_API_KEY;
+      process.env.OPENROUTER_API_KEY = 'or-SECRET-key';
+      process.env.AI_PROVIDER = 'openrouter';
+      fetchMock.mockResolvedValue(new Response(JSON.stringify({
+        choices: [{ finish_reason: 'stop', message: { content: 'Từ OpenRouter Free' } }],
+      }), { status: 200 }));
+
+      const body = await json(await call(ok));
+      expect(body.reply).toBe('Từ OpenRouter Free');
+      expect(fetchMock.mock.calls[0][0]).toBe('https://openrouter.ai/api/v1/chat/completions');
+      const init = fetchMock.mock.calls[0][1] as RequestInit;
+      expect((init.headers as Record<string, string>).Authorization).toBe('Bearer or-SECRET-key');
+      expect(JSON.parse(init.body as string).model).toBe('openrouter/free');
     });
   });
 

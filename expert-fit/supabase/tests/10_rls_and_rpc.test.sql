@@ -35,6 +35,16 @@ end $$;
 -- 1. service_role ghi hợp lệ
 select pg_temp.pass('service_role gọi create_expert_plan thành công',
   pg_temp.errs('service_role', null, format('select public.create_expert_plan(%L, %L::jsonb, %L::jsonb)', :A, :PROFILE, :PLAN)) is null);
+select pg_temp.errs('service_role', null,
+  format('select public.create_expert_plan(%L, %L::jsonb, %L::jsonb, %L::text[])', :A, :PROFILE, :PLAN, '{mon,tue,thu,sat}'));
+select pg_temp.pass('ngày tập được lưu theo hồ sơ',
+  (select training_days = array['mon','tue','thu','sat']::text[] from public.user_profiles where user_id = :A));
+select pg_temp.pass('số ngày tập không khớp số buổi bị chặn',
+  pg_temp.errs('service_role', null,
+    format('select public.create_expert_plan(%L, %L::jsonb, %L::jsonb, %L::text[])', :A, :PROFILE, :PLAN, '{mon,tue}')) ilike '%training_days_invalid%');
+select pg_temp.pass('ngày tập trùng bị chặn',
+  pg_temp.errs('service_role', null,
+    format('select public.create_expert_plan(%L, %L::jsonb, %L::jsonb, %L::text[])', :A, :PROFILE, :PLAN, '{mon,tue,tue,thu}')) ilike '%training_days_invalid%');
 
 -- 2. RLS: A thấy dữ liệu của mình, B không thấy của A
 select pg_temp.pass('A thấy đúng 1 phác đồ của mình', pg_temp.count_as('authenticated', :A, 'public.expert_plans') = 1);
@@ -92,11 +102,18 @@ end loop; end $$;
 select pg_temp.pass('chỉ giữ 20 phác đồ gần nhất (sau 26 lần ghi)', (select count(*) from public.expert_plans where user_id = :A) = 20);
 
 -- 9. delete_my_data: chỉ xóa dữ liệu của chính mình, nguyên tử
+insert into public.nutrition_consents (user_id, consent_version) values (:A, 'nutrition-log-v1');
+insert into public.meal_logs
+  (user_id, food_id, food_name, portion_g, meal_type, logged_on, kcal, protein_g, carbs_g, fat_g)
+values (:A, 'rice-white-cooked', 'Cơm trắng', 150, 'lunch', current_date, 195, 4, 42.3, 0.4);
 select pg_temp.errs('authenticated', :B, 'select public.delete_my_data()');
 select pg_temp.pass('B gọi delete_my_data KHÔNG xóa dữ liệu của A', (select count(*) from public.expert_plans where user_id = :A) = 20);
 select pg_temp.errs('authenticated', :A, 'select public.delete_my_data()');
 select pg_temp.pass('A gọi delete_my_data ⇒ xóa sạch phác đồ và hồ sơ của A',
-  (select count(*) from public.expert_plans) = 0 and (select count(*) from public.user_profiles) = 0);
+  (select count(*) from public.expert_plans) = 0
+  and (select count(*) from public.user_profiles) = 0
+  and (select count(*) from public.meal_logs) = 0
+  and (select count(*) from public.nutrition_consents) = 0);
 select pg_temp.pass('anon KHÔNG gọi được delete_my_data',
   pg_temp.errs('anon', null, 'select public.delete_my_data()') ilike '%permission denied%');
 select pg_temp.pass('chưa đăng nhập (uid null) ⇒ delete_my_data báo not_authenticated',

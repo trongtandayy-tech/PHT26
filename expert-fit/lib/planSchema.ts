@@ -24,6 +24,7 @@ const SEXES = ['male', 'female'] as const;
 const GOALS = ['bulk', 'cut', 'maintain'] as const;
 const ACTIVITIES = ['sedentary', 'light', 'moderate', 'high', 'athlete'] as const;
 const EXPERIENCES = ['beginner', 'intermediate', 'advanced'] as const;
+const TRAINING_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 
 export const profileSchema = z.strictObject({
   age: numeric('Tuổi', LIMITS.age, { int: true }),
@@ -34,7 +35,14 @@ export const profileSchema = z.strictObject({
   sessionsPerWeek: numeric('Số buổi tập/tuần', LIMITS.sessionsPerWeek, { int: true }),
   activityLevel: z.enum(ACTIVITIES, { error: 'Mức hoạt động không hợp lệ' }),
   experience: z.enum(EXPERIENCES, { error: 'Kinh nghiệm không hợp lệ' }),
-});
+  trainingDays: z.array(z.enum(TRAINING_DAYS)).max(6).default([]),
+}).refine(
+  (profile) =>
+    profile.trainingDays.length === 0 ||
+    (profile.trainingDays.length === Math.min(profile.sessionsPerWeek, 6) &&
+      new Set(profile.trainingDays).size === profile.trainingDays.length),
+  { path: ['trainingDays'], message: 'Chọn đúng số ngày tập và không chọn trùng ngày' },
+);
 
 export const planRequestSchema = z.strictObject({
   profile: profileSchema,

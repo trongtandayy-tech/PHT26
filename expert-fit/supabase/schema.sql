@@ -30,6 +30,7 @@ create table if not exists public.user_profiles (
   height_cm         numeric(5,1) not null check (height_cm between 120 and 250),
   goal              text         not null check (goal in ('bulk', 'cut', 'maintain')),
   sessions_per_week smallint     not null check (sessions_per_week between 1 and 7),
+  training_days     text[]       not null default '{}',
   activity_level    text         not null default 'moderate'
                                  check (activity_level in ('sedentary','light','moderate','high','athlete')),
   experience        text         not null default 'beginner'
@@ -44,9 +45,15 @@ create table if not exists public.user_profiles (
 -- Nâng cấp từ bản cũ (an toàn khi chạy lại)
 alter table public.user_profiles add column if not exists consent_at timestamptz;
 alter table public.user_profiles add column if not exists screening_at timestamptz;
+alter table public.user_profiles add column if not exists training_days text[] not null default '{}';
 alter table public.user_profiles drop column if exists body_fat_pct;
 alter table public.user_profiles drop constraint if exists user_profiles_age_check;
 alter table public.user_profiles add constraint user_profiles_age_check check (age between 18 and 100);
+alter table public.user_profiles drop constraint if exists user_profiles_training_days_check;
+alter table public.user_profiles add constraint user_profiles_training_days_check check (
+  cardinality(training_days) <= 6
+  and training_days <@ array['mon','tue','wed','thu','fri','sat','sun']::text[]
+);
 
 drop trigger if exists trg_user_profiles_updated_at on public.user_profiles;
 create trigger trg_user_profiles_updated_at
@@ -66,6 +73,33 @@ create table if not exists public.expert_plans (
 create index if not exists idx_expert_plans_user_created
   on public.expert_plans (user_id, created_at desc);
 
+-- ---------------------------------------------------------------------
+-- 2a. meal_logs + nutrition_consents: nhật ký khẩu phần thuộc về từng tài khoản
+-- ---------------------------------------------------------------------
+create table if not exists public.nutrition_consents (
+  user_id        uuid primary key references auth.users (id) on delete cascade,
+  consent_version text not null,
+  consent_at     timestamptz not null default now()
+);
+
+create table if not exists public.meal_logs (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  food_id     text not null check (length(food_id) between 1 and 80),
+  food_name   text not null check (length(food_name) between 1 and 160),
+  portion_g   numeric(7,1) not null check (portion_g > 0 and portion_g <= 2000),
+  meal_type   text not null check (meal_type in ('breakfast','lunch','dinner','snack')),
+  logged_on   date not null,
+  kcal        numeric(8,1) not null check (kcal >= 0),
+  protein_g   numeric(7,1) not null check (protein_g >= 0),
+  carbs_g     numeric(7,1) not null check (carbs_g >= 0),
+  fat_g       numeric(7,1) not null check (fat_g >= 0),
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists idx_meal_logs_user_date
+  on public.meal_logs (user_id, logged_on desc, created_at desc);
+
 -- RLS không kiểm tra nội dung JSON, nên chặn ở tầng DB: đúng hình dạng + giới hạn kích thước.
 alter table public.expert_plans drop constraint if exists expert_plans_plan_shape;
 alter table public.expert_plans add constraint expert_plans_plan_shape check (
@@ -83,17 +117,27 @@ alter table public.user_profiles enable row level security;
 alter table public.user_profiles force  row level security;
 alter table public.expert_plans  enable row level security;
 alter table public.expert_plans  force  row level security;
+alter table public.nutrition_consents enable row level security;
+alter table public.nutrition_consents force  row level security;
+alter table public.meal_logs enable row level security;
+alter table public.meal_logs force  row level security;
 
 -- Thu hồi quyền của anon; chỉ authenticated được thao tác (và vẫn bị RLS chặn)
 revoke all on public.user_profiles from anon;
 revoke all on public.expert_plans  from anon;
+revoke all on public.nutrition_consents from anon;
+revoke all on public.meal_logs from anon;
 -- Client (authenticated) chỉ được ĐỌC và XÓA dữ liệu của chính mình.
--- Việc GHI phải đi qua server (route /api/plan, dùng service_role) để quy tắc an toàn
+-- Việc GHI phải đi qua các API server (/api/plan, /api/nutrition, dùng service_role) để quy tắc an toàn
 -- không thể bị bỏ qua bằng devtools. Policy insert/update bên dưới vẫn giữ làm lớp phòng thủ phụ.
 grant select, delete on public.user_profiles to authenticated;
 grant select, delete on public.expert_plans  to authenticated;
+grant select, delete on public.nutrition_consents to authenticated;
+grant select, delete on public.meal_logs to authenticated;
 revoke insert, update on public.user_profiles from authenticated;
 revoke insert, update on public.expert_plans  from authenticated;
+revoke insert, update on public.nutrition_consents from authenticated;
+revoke insert, update on public.meal_logs from authenticated;
 
 -- ---------------------------------------------------------------------
 -- 4. Policies — tách riêng từng thao tác, cả USING (đọc/xác định hàng bị tác động)
@@ -144,6 +188,24 @@ create policy "expert_plans_delete_own" on public.expert_plans
   for delete to authenticated
   using ((select auth.uid()) = user_id);
 
+drop policy if exists "nutrition_consents_select_own" on public.nutrition_consents;
+drop policy if exists "nutrition_consents_delete_own" on public.nutrition_consents;
+create policy "nutrition_consents_select_own" on public.nutrition_consents
+  for select to authenticated
+  using ((select auth.uid()) = user_id);
+create policy "nutrition_consents_delete_own" on public.nutrition_consents
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "meal_logs_select_own" on public.meal_logs;
+drop policy if exists "meal_logs_delete_own" on public.meal_logs;
+create policy "meal_logs_select_own" on public.meal_logs
+  for select to authenticated
+  using ((select auth.uid()) = user_id);
+create policy "meal_logs_delete_own" on public.meal_logs
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
 -- ---------------------------------------------------------------------
 -- 5. Realtime cho Dashboard (RLS vẫn được áp dụng trên kênh realtime)
 -- ---------------------------------------------------------------------
@@ -164,8 +226,14 @@ $$;
 --    Giữ tối đa 20 phác đồ gần nhất mỗi người để bảng không phình vô hạn.
 -- ---------------------------------------------------------------------
 drop function if exists public.create_expert_plan(jsonb, jsonb);  -- bản cũ (client gọi được)
+drop function if exists public.create_expert_plan(uuid, jsonb, jsonb);
 
-create or replace function public.create_expert_plan(p_user_id uuid, p_profile jsonb, p_plan jsonb)
+create or replace function public.create_expert_plan(
+  p_user_id uuid,
+  p_profile jsonb,
+  p_plan jsonb,
+  p_training_days text[] default '{}'::text[]
+)
 returns uuid
 language plpgsql
 security invoker
@@ -173,6 +241,7 @@ set search_path = public
 as $$
 declare
   new_id uuid;
+  selected_days text[] := coalesce(p_training_days, '{}'::text[]);
 begin
   if p_user_id is null then
     raise exception 'user_required' using errcode = '22023';
@@ -182,6 +251,16 @@ begin
   end if;
   if coalesce((p_profile ->> 'screening')::boolean, false) is not true then
     raise exception 'screening_required' using errcode = '22023';
+  end if;
+  if cardinality(selected_days) > 0 and (
+    cardinality(selected_days) <> least((p_profile ->> 'sessions_per_week')::int, 6)
+    or cardinality(selected_days) <> (select count(distinct d) from unnest(selected_days) as days(d))
+    or exists (
+      select 1 from unnest(selected_days) as days(d)
+      where d not in ('mon','tue','wed','thu','fri','sat','sun')
+    )
+  ) then
+    raise exception 'training_days_invalid' using errcode = '22023';
   end if;
 
   -- Tuần tự hóa các lần ghi ĐỒNG THỜI của cùng một người dùng (chống race condition / double-submit).
@@ -197,7 +276,7 @@ begin
 
   insert into public.user_profiles
     (user_id, age, sex, weight_kg, height_cm, goal, sessions_per_week,
-     activity_level, experience, confidence_score, consent_at, screening_at)
+     training_days, activity_level, experience, confidence_score, consent_at, screening_at)
   values
     (p_user_id,
      (p_profile ->> 'age')::smallint,
@@ -206,6 +285,7 @@ begin
      (p_profile ->> 'height_cm')::numeric,
      p_profile ->> 'goal',
      (p_profile ->> 'sessions_per_week')::smallint,
+     selected_days,
      p_profile ->> 'activity_level',
      p_profile ->> 'experience',
      (p_profile ->> 'confidence_score')::smallint,
@@ -218,6 +298,7 @@ begin
     height_cm = excluded.height_cm,
     goal = excluded.goal,
     sessions_per_week = excluded.sessions_per_week,
+    training_days = excluded.training_days,
     activity_level = excluded.activity_level,
     experience = excluded.experience,
     confidence_score = excluded.confidence_score,
@@ -253,8 +334,8 @@ begin
 end;
 $$;
 
-revoke all on function public.create_expert_plan(uuid, jsonb, jsonb) from public, anon, authenticated;
-grant execute on function public.create_expert_plan(uuid, jsonb, jsonb) to service_role;
+revoke all on function public.create_expert_plan(uuid, jsonb, jsonb, text[]) from public, anon, authenticated;
+grant execute on function public.create_expert_plan(uuid, jsonb, jsonb, text[]) to service_role;
 
 -- ---------------------------------------------------------------------
 -- 7. Xóa dữ liệu của chính mình — nguyên tử (một giao dịch), RLS vẫn áp dụng.
@@ -272,6 +353,8 @@ begin
     raise exception 'not_authenticated' using errcode = '28000';
   end if;
   delete from public.expert_plans  where user_id = uid;
+  delete from public.meal_logs where user_id = uid;
+  delete from public.nutrition_consents where user_id = uid;
   delete from public.user_profiles where user_id = uid;
 end;
 $$;

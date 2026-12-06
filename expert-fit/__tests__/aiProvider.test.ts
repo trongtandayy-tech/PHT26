@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  AiConfigError, AiProviderError, DEFAULT_GEMINI_MODEL, DEFAULT_OPENAI_MODEL,
+  AiConfigError, AiProviderError, DEFAULT_GEMINI_MODEL, DEFAULT_OPENAI_MODEL, OPENROUTER_FREE_MODEL,
   generateReply, isOpenAiReasoningModel, resolveAiConfig, type AiConfig,
 } from '../lib/ai/provider';
 
@@ -12,6 +12,7 @@ const msgs = [
 const jsonRes = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const geminiCfg: AiConfig = { provider: 'gemini', apiKey: 'gem-SECRET-123', model: 'gemini-3.5-flash' };
 const openaiCfg = (model = 'gpt-4.1-mini'): AiConfig => ({ provider: 'openai', apiKey: 'sk-SECRET-456', model });
+const openrouterCfg: AiConfig = { provider: 'openrouter', apiKey: 'or-SECRET-789', model: OPENROUTER_FREE_MODEL };
 const geminiOk = (text = 'Xin chào') => jsonRes({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text }] } }] });
 const openaiOk = (text = 'Xin chào') => jsonRes({ choices: [{ finish_reason: 'stop', message: { content: text } }] });
 
@@ -32,15 +33,26 @@ describe('resolveAiConfig', () => {
   it('chỉ có khóa OpenAI ⇒ openai + model mặc định', () => {
     expect(resolveAiConfig({ OPENAI_API_KEY: 'k' })).toEqual({ provider: 'openai', apiKey: 'k', model: DEFAULT_OPENAI_MODEL });
   });
+  it('chỉ có khóa OpenRouter ⇒ cố định router miễn phí', () => {
+    expect(resolveAiConfig({ OPENROUTER_API_KEY: 'k' })).toEqual({
+      provider: 'openrouter', apiKey: 'k', model: OPENROUTER_FREE_MODEL,
+    });
+  });
+  it('OpenRouter Free không bị đổi sang model khác dù có env ghi đè', () => {
+    expect(resolveAiConfig({ OPENROUTER_API_KEY: 'k', OPENROUTER_MODEL: 'provider/paid-model' }).model)
+      .toBe(OPENROUTER_FREE_MODEL);
+  });
   it('có cả hai và không đặt AI_PROVIDER ⇒ ưu tiên Gemini', () => {
     expect(resolveAiConfig({ GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'o' }).provider).toBe('gemini');
   });
   it('AI_PROVIDER ép chọn nhà cung cấp (không phân biệt hoa thường)', () => {
     expect(resolveAiConfig({ GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'o', AI_PROVIDER: 'OpenAI' }).provider).toBe('openai');
+    expect(resolveAiConfig({ GEMINI_API_KEY: 'g', OPENROUTER_API_KEY: 'r', AI_PROVIDER: 'OpenRouter' }).provider).toBe('openrouter');
   });
   it('AI_PROVIDER trỏ tới nhà cung cấp thiếu khóa ⇒ lỗi rõ ràng', () => {
     expect(() => resolveAiConfig({ GEMINI_API_KEY: 'g', AI_PROVIDER: 'openai' })).toThrow(/thiếu OPENAI_API_KEY/);
     expect(() => resolveAiConfig({ OPENAI_API_KEY: 'o', AI_PROVIDER: 'gemini' })).toThrow(/thiếu GEMINI_API_KEY/);
+    expect(() => resolveAiConfig({ GEMINI_API_KEY: 'g', AI_PROVIDER: 'openrouter' })).toThrow(/thiếu OPENROUTER_API_KEY/);
   });
   it('AI_PROVIDER lạ ⇒ lỗi', () => {
     expect(() => resolveAiConfig({ GEMINI_API_KEY: 'g', AI_PROVIDER: 'claude' })).toThrow(AiConfigError);
@@ -139,6 +151,24 @@ describe('OpenAI', () => {
   it('nội dung rỗng (hết token suy luận) ⇒ empty', async () => {
     const f = async () => jsonRes({ choices: [{ finish_reason: 'length', message: { content: '' } }] });
     expect((await kindOf(generateReply({ config: openaiCfg('gpt-5-mini'), system: 's', messages: msgs, fetchImpl: f as any }))).kind).toBe('empty');
+  });
+});
+
+describe('OpenRouter Free', () => {
+  it('gọi endpoint tương thích OpenAI bằng router miễn phí và parse câu trả lời', async () => {
+    const f = vi.fn(async () => openaiOk('Từ model miễn phí'));
+    const reply = await generateReply({ config: openrouterCfg, system: 'SYS', messages: msgs, fetchImpl: f as any });
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(reply).toBe('Từ model miễn phí');
+    expect(url).toBe('https://openrouter.ai/api/v1/chat/completions');
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer or-SECRET-789');
+    const body = JSON.parse(init.body as string);
+    expect(body.model).toBe(OPENROUTER_FREE_MODEL);
+    expect(body.messages[0]).toEqual({ role: 'system', content: 'SYS' });
+    expect(body.max_tokens).toBeGreaterThanOrEqual(1024);
+    expect(body.stream).toBe(false);
+    expect(body.temperature).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain('or-SECRET-789');
   });
 });
 

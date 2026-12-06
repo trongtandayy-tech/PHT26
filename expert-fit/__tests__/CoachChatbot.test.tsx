@@ -33,21 +33,20 @@ describe('CoachChatbot — khung nổi', () => {
   });
 
   describe('nút nổi và cửa sổ', () => {
-    it('nút cố định góc dưới bên phải: fixed bottom-6 right-6 z-50, tông vàng, có hiệu ứng phản hồi', () => {
+    it('nút nổi cố định, tông vàng, có nhãn dễ nhận biết trên desktop và hiệu ứng phản hồi', () => {
       render(<CoachChatbot planData={PLAN} />);
       const cls = toggle().className;
-      for (const c of ['fixed', 'bottom-6', 'right-6', 'z-50', 'bg-yellow-400', 'hover:scale-105', 'active:scale-95', 'transition']) {
+      for (const c of ['coach-launcher', 'fixed', 'z-50', 'bg-yellow-400', 'hover:scale-105', 'active:scale-95', 'transition']) {
         expect(cls, c).toContain(c);
       }
       expect(toggle().getAttribute('aria-expanded')).toBe('false');
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
-    it('bấm nút mở khung chat 360px × 500px, giữ tông tối; bấm lại để đóng', () => {
+    it('bấm nút mở khung chat responsive, giữ tông tối; bấm lại để đóng', () => {
       openChat();
       const dialog = screen.getByRole('dialog');
-      expect(dialog.className).toContain('max-w-[360px]');
-      expect(dialog.className).toContain('h-[min(500px,calc(100dvh-8rem))]');
+      expect(dialog.className).toContain('coach-panel');
       expect(dialog.className).toContain('bg-zinc-950');
       expect(dialog.className).toContain('fixed');
       expect(toggle().getAttribute('aria-expanded')).toBe('true');
@@ -56,12 +55,11 @@ describe('CoachChatbot — khung nổi', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
-    it('không tràn trên mobile: rộng tối đa viewport−2rem, cao tối đa viewport−8rem, nằm trên nút nổi', () => {
+    it('dùng kiểu responsive riêng cho panel và nút nổi để bố cục thích ứng theo viewport', () => {
       openChat();
       const cls = screen.getByRole('dialog').className;
-      expect(cls).toContain('w-[calc(100vw-2rem)]');
-      expect(cls).toContain('calc(100dvh-8rem)');
-      expect(cls).toContain('bottom-24'); // 6rem: cao hơn nút (bottom-6 + h-14 = 5rem)
+      expect(cls).toContain('coach-panel');
+      expect(toggle().className).toContain('coach-launcher');
       expect(cls).toContain('z-50');
     });
 

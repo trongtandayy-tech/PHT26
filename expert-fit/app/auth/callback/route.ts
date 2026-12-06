@@ -1,4 +1,4 @@
-/** Đổi `code` từ link xác nhận email (PKCE) thành phiên đăng nhập. */
+/** Đổi OAuth/email confirmation `code` (PKCE) thành phiên đăng nhập. */
 import { NextResponse, type NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
@@ -6,9 +6,16 @@ import { createServerClient } from '@supabase/ssr';
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
-  const nextParam = searchParams.get('next') ?? '/onboarding';
+  const nextParam = searchParams.get('next') ?? '/';
+  const provider = searchParams.get('provider');
   // Chỉ cho phép đường dẫn nội bộ
-  const next = /^\/(?![\/\\])[^\\\r\n]*$/.test(nextParam) ? nextParam : '/onboarding';
+  const next = /^\/(?![\/\\])[^\\\r\n]*$/.test(nextParam) ? nextParam : '/';
+  const isPasswordReset = next === '/reset-password';
+  const errorRedirect = new URL(isPasswordReset ? '/forgot-password' : '/login', origin);
+  errorRedirect.searchParams.set(
+    'error',
+    provider === 'google' ? 'oauth' : isPasswordReset ? 'reset' : 'confirm',
+  );
 
   if (code) {
     const cookieStore = await cookies();
@@ -25,5 +32,5 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) return NextResponse.redirect(`${origin}${next}`);
   }
-  return NextResponse.redirect(`${origin}/login?error=confirm`);
+  return NextResponse.redirect(errorRedirect);
 }

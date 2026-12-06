@@ -10,6 +10,7 @@ import {
   type ExpertPlan,
   type RawProfileInput,
 } from '@/lib/expertCalculator';
+import { WEEKDAYS, type WeekdayId } from '@/lib/trainingCalendar';
 
 
 type FormState = Record<keyof RawProfileInput, string>;
@@ -109,6 +110,7 @@ export default function OnboardingWizard({ onComplete }: { onComplete?: (plan: E
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>(INITIAL);
+  const [trainingDays, setTrainingDays] = useState<WeekdayId[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const inFlight = useRef(false); // khóa ĐỒNG BỘ chống double-submit (state cập nhật bất đồng bộ nên chưa đủ)
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +125,9 @@ export default function OnboardingWizard({ onComplete }: { onComplete?: (plan: E
 
   const confidence = useMemo(() => computeConfidence(form), [form]);
   const confidenceOk = confidence.score > CONFIDENCE_GATE;
-  const unlocked = confidenceOk && screening && consent;
+  const trainingDaysRequired = Math.min(Number(form.sessionsPerWeek) || 0, 6);
+  const trainingDaysOk = trainingDays.length === 0 || trainingDays.length === trainingDaysRequired;
+  const unlocked = confidenceOk && screening && consent && trainingDaysOk;
 
   async function handleSubmit() {
     // Khóa bằng ref: chặn mọi lần bấm thứ hai trước khi React kịp render lại nút ở trạng thái disabled
@@ -140,7 +144,7 @@ export default function OnboardingWizard({ onComplete }: { onComplete?: (plan: E
       const res = await fetch('/api/plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile: form, consent, screening }),
+        body: JSON.stringify({ profile: { ...form, trainingDays }, consent, screening }),
         signal: controller.signal,
       });
       const payload = (await res.json().catch(() => ({}))) as ApiPayload;
@@ -150,7 +154,8 @@ export default function OnboardingWizard({ onComplete }: { onComplete?: (plan: E
         onComplete(payload.plan);
       } else {
         navigating = true; // giữ khóa trong lúc chuyển trang để không gửi lần nữa
-        router.push('/dashboard');
+        const returnToTraining = new URLSearchParams(window.location.search).get('returnTo') === 'training';
+        router.push(returnToTraining ? '/training' : '/dashboard');
       }
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') {
@@ -277,8 +282,45 @@ export default function OnboardingWizard({ onComplete }: { onComplete?: (plan: E
                 label="Số buổi tập mỗi tuần"
                 value={form.sessionsPerWeek}
                 onChange={set('sessionsPerWeek')}
-                options={['1', '2', '3', '4', '5', '6', '7'].map((n) => ({ id: n, label: `${n} buổi` }))}
+                options={['1', '2', '3', '4', '5', '6'].map((n) => ({ id: n, label: `${n} buổi` }))}
               />
+            </Field>
+            <Field
+              group
+              label="Ngày bạn có thể tập"
+              hint="Không bắt buộc. Bỏ chọn tất cả để ứng dụng tự xếp lịch linh hoạt."
+            >
+              <div role="group" aria-label="Ngày có thể tập" className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+                {WEEKDAYS.map((day) => {
+                  const active = trainingDays.includes(day.id);
+                  return (
+                    <button
+                      key={day.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        setTrainingDays((current) =>
+                          active ? current.filter((value) => value !== day.id) : [...current, day.id],
+                        )
+                      }
+                      className={`rounded-lg border px-2 py-2 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/60 ${
+                        active
+                          ? 'border-yellow-400 bg-yellow-400/10 text-yellow-100'
+                          : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:border-zinc-500'
+                      }`}
+                    >
+                      {day.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+              {trainingDays.length > 0 && (
+                <p className={`mt-2 text-xs ${trainingDaysOk ? 'text-zinc-500' : 'text-yellow-300'}`} aria-live="polite">
+                  {trainingDaysOk
+                    ? `Đã chọn ${trainingDays.length} ngày; lịch sẽ theo các ngày này.`
+                    : `Bạn chọn ${trainingDays.length}/${trainingDaysRequired} ngày tập. Chọn đủ số ngày hoặc bỏ chọn để dùng lịch linh hoạt.`}
+                </p>
+              )}
             </Field>
           </>
         )}
@@ -305,9 +347,9 @@ export default function OnboardingWizard({ onComplete }: { onComplete?: (plan: E
                 value={form.experience}
                 onChange={set('experience')}
                 options={[
-                  { id: 'beginner', label: 'Mới tập', desc: '< 1 năm' },
-                  { id: 'intermediate', label: 'Trung cấp', desc: '1–3 năm' },
-                  { id: 'advanced', label: 'Nâng cao', desc: '> 3 năm' },
+                  { id: 'beginner', label: 'Mới bắt đầu', desc: 'Mới tập hoặc quay lại sau nghỉ' },
+                  { id: 'intermediate', label: 'Đã có nền tảng', desc: 'Tập đều, nắm bài cơ bản' },
+                  { id: 'advanced', label: 'Nâng cao', desc: 'Kỹ thuật và hồi phục ổn định' },
                 ]}
               />
             </Field>
@@ -385,7 +427,7 @@ export default function OnboardingWizard({ onComplete }: { onComplete?: (plan: E
 
       {step === STEPS.length - 1 && !unlocked && (
         <p className="mt-3 text-right text-xs text-zinc-500">
-          Nút khởi tạo mở khi độ tự tin vượt {CONFIDENCE_GATE}% và bạn đã tick cả hai xác nhận.
+          Nút khởi tạo mở khi đủ thông tin, chọn ngày tập hợp lệ (nếu có) và bạn đã tick cả hai xác nhận.
         </p>
       )}
     </section>

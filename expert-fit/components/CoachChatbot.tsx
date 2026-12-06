@@ -4,11 +4,11 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { ExpertPlan } from '@/lib/expertCalculator';
 
-export const COACH_ACK_KEY = 'expert-fit:coach-ai-ack';
+export const COACH_ACK_KEY = 'expert-fit:coach-ai-ack-v2';
 
 const MAX_INPUT_CHARS = 1000; // nhỏ hơn giới hạn 1500 của server
 const MAX_HISTORY = 12; // số tin gần nhất gửi lên mỗi lần
-const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 60_000;
 const SUGGESTIONS = [
   'Hôm nay mình nên ăn gì để đủ protein?',
   'Mình bị mỏi cơ, có nên tập tiếp không?',
@@ -194,9 +194,9 @@ export default function CoachChatbot({ planData }: { planData: ExpertPlan }) {
           role="dialog"
           aria-labelledby={titleId}
           onKeyDown={(e) => e.key === 'Escape' && close()}
-          className="coach-pop fixed bottom-24 right-4 z-50 flex h-[min(500px,calc(100dvh-8rem))] w-[calc(100vw-2rem)] max-w-[360px] flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-2xl shadow-black/50 sm:right-6"
+          className="coach-pop coach-panel fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-2xl shadow-black/50"
         >
-          <header className="flex items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-900/80 px-4 py-3">
+          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-900/80 px-4 py-3">
             <div className="min-w-0">
               <h2 id={titleId} className="truncate text-sm font-semibold text-zinc-100">
                 <span className="mr-2 inline-block h-2 w-2 rounded-full bg-yellow-400 align-middle" aria-hidden="true" />
@@ -227,10 +227,11 @@ export default function CoachChatbot({ planData }: { planData: ExpertPlan }) {
           </header>
 
           {!acked ? (
-            <div className="flex flex-1 flex-col justify-center gap-4 overflow-y-auto p-5 text-sm text-zinc-300">
+            <div className="flex min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto p-5 text-sm text-zinc-300">
               <p>
                 Để trả lời, tin nhắn của bạn cùng các thông số trong phác đồ (cân nặng, calo, macro, lịch tập) sẽ được gửi tới
-                nhà cung cấp AI bên thứ ba (Google Gemini hoặc OpenAI). Cuộc trò chuyện không được lưu trong hệ thống của chúng tôi.
+                nhà cung cấp AI bên thứ ba (Google Gemini, OpenAI hoặc OpenRouter Free). Với OpenRouter, mô hình miễn phí được chọn tự động
+                nên nhà cung cấp xử lý cuối cùng có thể thay đổi. Cuộc trò chuyện không được lưu trong hệ thống của chúng tôi.
               </p>
               <p className="text-xs text-zinc-500">
                 Trợ lý có thể trả lời sai và không thay thế bác sĩ.{' '}
@@ -256,7 +257,7 @@ export default function CoachChatbot({ planData }: { planData: ExpertPlan }) {
                 role="log"
                 aria-live="polite"
                 aria-label="Lịch sử trò chuyện"
-                className="flex flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-4"
+                className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-4"
               >
                 <div className="max-w-[88%] self-start rounded-2xl rounded-bl-sm bg-zinc-800 px-3.5 py-2.5 text-sm leading-relaxed text-zinc-100">
                   <span className="sr-only">Trợ lý: </span>
@@ -329,7 +330,7 @@ export default function CoachChatbot({ planData }: { planData: ExpertPlan }) {
                 )}
               </div>
 
-              <div className="border-t border-zinc-800 bg-zinc-900/60 p-3">
+              <div className="shrink-0 border-t border-zinc-800 bg-zinc-900/60 p-3">
                 <div className="flex items-end gap-2">
                   <textarea
                     ref={inputRef}
@@ -369,9 +370,10 @@ export default function CoachChatbot({ planData }: { planData: ExpertPlan }) {
         aria-label={open ? 'Đóng trợ lý huấn luyện viên AI' : 'Mở trợ lý huấn luyện viên AI'}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-yellow-400 text-zinc-950 shadow-lg shadow-yellow-400/20 transition duration-200 ease-out hover:scale-105 hover:bg-yellow-300 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-200 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 motion-reduce:transition-none motion-reduce:hover:scale-100"
+        className="coach-launcher fixed z-50 flex h-14 w-14 items-center justify-center rounded-full bg-yellow-400 text-zinc-950 shadow-lg shadow-yellow-400/20 transition duration-200 ease-out hover:scale-105 hover:bg-yellow-300 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-200 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 motion-reduce:transition-none motion-reduce:hover:scale-100 sm:h-14 sm:w-auto sm:gap-2 sm:px-4"
       >
-        {open ? <CloseIcon /> : <ChatIcon />}
+        {open ? <CloseIcon className="h-5 w-5" /> : <ChatIcon />}
+        <span className="hidden text-sm font-semibold sm:inline">{open ? 'Đóng chat' : 'Hỏi HLV AI'}</span>
       </button>
     </>
   );

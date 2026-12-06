@@ -9,18 +9,23 @@ vi.mock('next/link', () => ({
 }));
 // Supabase giả: chỉ đủ các hàm mà Dashboard gọi
 vi.mock('@/lib/supabaseClient', () => {
-  const chain = {
-    select: () => chain,
-    eq: () => chain,
-    order: () => chain,
-    limit: () => chain,
-    maybeSingle: async () => ({ data: h.plan ? { plan: h.plan } : null, error: null }),
-  };
   const channel = { on: () => channel, subscribe: () => channel };
   return {
     getSupabaseBrowserClient: () => ({
       auth: { getUser: async () => ({ data: { user: { id: 'u1' } }, error: null }) },
-      from: () => chain,
+      from: (table: string) => {
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
+          order: () => chain,
+          limit: () => chain,
+          maybeSingle: async () => ({
+            data: table === 'expert_plans' ? h.plan ? { plan: h.plan } : null : null,
+            error: null,
+          }),
+        };
+        return chain;
+      },
       channel: () => channel,
       removeChannel: vi.fn(),
       rpc: h.rpc,
@@ -48,11 +53,13 @@ describe('ExpertDashboard + CoachChatbot', () => {
     vi.unstubAllGlobals();
   });
 
-  it('hiện nút chat nổi ở góc dưới phải cùng với thư viện bài tập (không phá bố cục có sẵn)', async () => {
+  it('hiện nút chat nổi và liên kết riêng tới lịch tập chi tiết', async () => {
     render(<ExpertDashboard />);
     const toggle = await screen.findByRole('button', { name: /Mở trợ lý huấn luyện viên AI/ });
-    expect(toggle.className).toContain('fixed bottom-6 right-6 z-50');
-    expect(screen.getByRole('heading', { name: /Thư viện bài tập chi tiết/ })).toBeTruthy();
+    expect(toggle.className).toContain('coach-launcher');
+    expect(toggle.className).toContain('fixed');
+    expect(toggle.className).toContain('z-50');
+    expect(screen.getByRole('link', { name: 'Mở lịch tập chi tiết' }).getAttribute('href')).toBe('/training');
     expect(screen.getByRole('button', { name: 'Tải PDF' })).toBeTruthy();
   });
 
@@ -83,8 +90,11 @@ describe('ExpertDashboard + CoachChatbot', () => {
 
   it('chưa có phác đồ ⇒ KHÔNG hiện chatbot (không có ngữ cảnh để tư vấn)', async () => {
     h.plan = null;
-    render(<ExpertDashboard />);
+    const { container } = render(<ExpertDashboard />);
     await screen.findByText('Bạn chưa có phác đồ nào.');
+    expect(screen.getByRole('heading', { name: /Bắt đầu hành trình khỏe mạnh/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Tạo kế hoạch cá nhân' })).toBeTruthy();
+    expect(container.querySelector('video source')?.getAttribute('src')).toBe('/auth/running.mp4');
     expect(screen.queryByRole('button', { name: /trợ lý huấn luyện viên AI/ })).toBeNull();
   });
 
@@ -94,4 +104,5 @@ describe('ExpertDashboard + CoachChatbot', () => {
     await waitFor(() => expect(screen.getByText(/phiên bản cũ/)).toBeTruthy());
     expect(screen.queryByRole('button', { name: /trợ lý huấn luyện viên AI/ })).toBeNull();
   });
+
 });

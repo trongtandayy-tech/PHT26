@@ -30,7 +30,10 @@ function fillEverything() {
 }
 
 describe('OnboardingWizard — chống double-submit', () => {
-  beforeEach(() => push.mockReset());
+  beforeEach(() => {
+    push.mockReset();
+    window.history.replaceState({}, '', '/onboarding');
+  });
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
@@ -121,5 +124,14 @@ describe('OnboardingWizard — chống double-submit', () => {
     fireEvent.click(fillEverything());
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     expect((screen.getByRole('button', { name: /Khởi tạo phác đồ/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('sau khi tạo lại kế hoạch từ mục lịch tập thì quay về lịch mới', async () => {
+    window.history.replaceState({}, '', '/onboarding?returnTo=training');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ plan: PLAN }), { status: 200 })));
+    render(<OnboardingWizard />);
+    fireEvent.click(fillEverything());
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/training'));
   });
 });

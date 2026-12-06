@@ -59,13 +59,13 @@ describe('SUPABASE_SERVICE_ROLE_KEY chỉ ở server', () => {
 });
 
 describe('Khóa API của nhà cung cấp AI chỉ ở server', () => {
-  it('chỉ lib/ai/provider.ts được đọc GEMINI_API_KEY / OPENAI_API_KEY', () => {
-    const users = files.filter((f) => /GEMINI_API_KEY|OPENAI_API_KEY/.test(f.text)).map((f) => f.rel);
+  it('chỉ lib/ai/provider.ts được đọc API key của nhà cung cấp AI', () => {
+    const users = files.filter((f) => /GEMINI_API_KEY|OPENAI_API_KEY|OPENROUTER_API_KEY/.test(f.text)).map((f) => f.rel);
     expect(users).toEqual(['lib/ai/provider.ts']);
   });
 
   it('không biến AI nào có tiền tố NEXT_PUBLIC_', () => {
-    for (const f of files) expect(f.text, f.rel).not.toMatch(/NEXT_PUBLIC_\w*(GEMINI|OPENAI|AI_)/i);
+    for (const f of files) expect(f.text, f.rel).not.toMatch(/NEXT_PUBLIC_\w*(GEMINI|OPENAI|OPENROUTER|AI_)/i);
   });
 
   it('provider.ts có `import "server-only"`', () => {
@@ -81,7 +81,7 @@ describe('Khóa API của nhà cung cấp AI chỉ ở server', () => {
 
   it('không file "use client" nào (kể cả CoachChatbot) nhắc tới khóa AI hoặc import provider/apiHelpers', () => {
     for (const f of files.filter((x) => /^\s*(\/\*[\s\S]*?\*\/\s*)?['"]use client['"]/.test(x.raw))) {
-      expect(f.text, f.rel).not.toMatch(/GEMINI|OPENAI|lib\/ai\/|apiHelpers|chatLimits/);
+      expect(f.text, f.rel).not.toMatch(/GEMINI|OPENAI|OPENROUTER|lib\/ai\/|apiHelpers|chatLimits/);
     }
   });
 

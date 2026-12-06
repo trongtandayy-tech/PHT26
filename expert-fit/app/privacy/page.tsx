@@ -11,19 +11,19 @@ export default function PrivacyPage() {
       <div className="space-y-5 text-sm leading-relaxed">
         <section>
           <h2 className="mb-1 font-medium text-zinc-100">Dữ liệu chúng tôi lưu</h2>
-          <p>Email đăng nhập, tuổi, giới tính, cân nặng, chiều cao, mục tiêu, số buổi tập, mức vận động, kinh nghiệm tập luyện và các phác đồ được tạo từ những thông tin đó. Cân nặng và mục tiêu thể hình được coi là dữ liệu liên quan đến sức khỏe.</p>
+          <p>Email đăng nhập, tuổi, giới tính, cân nặng, chiều cao, mục tiêu, số buổi tập, ngày tập đã chọn, mức vận động, kinh nghiệm tập luyện và các phác đồ được tạo từ những thông tin đó. Nếu bạn chủ động đồng ý dùng nhật ký dinh dưỡng, chúng tôi lưu tên món, khẩu phần, ngày ăn và ước tính calo/chất dinh dưỡng theo tài khoản. Cân nặng, mục tiêu thể hình và nhật ký khẩu phần có thể là dữ liệu liên quan đến sức khỏe.</p>
         </section>
         <section>
           <h2 className="mb-1 font-medium text-zinc-100">Mục đích</h2>
-          <p>Chỉ để tính toán và hiển thị phác đồ cho chính bạn. Dữ liệu của mỗi người được cách ly bằng Row Level Security: người dùng khác không đọc hay sửa được.</p>
+          <p>Chỉ để tính toán và hiển thị phác đồ, lịch tập và nhật ký dinh dưỡng cho chính bạn. Nhật ký dinh dưỡng chỉ được lưu sau khi bạn đồng ý riêng; dữ liệu tài khoản được giới hạn bằng chính sách Row Level Security.</p>
         </section>
         <section>
           <h2 className="mb-1 font-medium text-zinc-100">Trợ lý AI (khung chat)</h2>
-          <p>Khi bạn dùng khung chat, tin nhắn của bạn cùng một số thông số trong phác đồ (tuổi, giới tính, cân nặng, chiều cao, mục tiêu, calo, macro, lịch tập) được gửi tới nhà cung cấp AI bên thứ ba (Google Gemini hoặc OpenAI, tùy cấu hình) để tạo câu trả lời. Chúng tôi không lưu nội dung cuộc trò chuyện trong cơ sở dữ liệu của mình; thời gian lưu giữ phía nhà cung cấp AI tuân theo chính sách của họ. Bạn chỉ cần đồng ý một lần trong khung chat trước khi bắt đầu, và nên tránh nhập thông tin định danh hoặc bệnh án chi tiết. Trợ lý chỉ mang tính tham khảo và không thay thế bác sĩ.</p>
+          <p>Khi bạn dùng khung chat, tin nhắn của bạn cùng một số thông số trong phác đồ (tuổi, giới tính, cân nặng, chiều cao, mục tiêu, calo, macro, lịch tập) được gửi tới nhà cung cấp AI bên thứ ba (Google Gemini, OpenAI hoặc OpenRouter, tùy cấu hình) để tạo câu trả lời. Nếu dùng OpenRouter Free, OpenRouter tự chọn mô hình miễn phí và dữ liệu có thể được chuyển tiếp tới nhà cung cấp mô hình đó; việc xử lý/lưu giữ tuân theo chính sách của các nhà cung cấp liên quan. Chúng tôi không lưu nội dung cuộc trò chuyện trong cơ sở dữ liệu của mình. Bạn cần đồng ý trong khung chat trước khi bắt đầu và nên tránh nhập thông tin định danh hoặc bệnh án chi tiết. Trợ lý chỉ mang tính tham khảo và không thay thế bác sĩ.</p>
         </section>
         <section>
           <h2 className="mb-1 font-medium text-zinc-100">Quyền của bạn</h2>
-          <p>Bạn có thể xem và xuất dữ liệu (PDF, CSV), và xóa toàn bộ hồ sơ cùng phác đồ bằng nút “Xóa toàn bộ dữ liệu của tôi” trong trang phác đồ. Bạn có thể rút lại sự đồng ý bằng cách xóa dữ liệu.</p>
+          <p>Bạn có thể xem và xuất phác đồ (PDF, CSV), xóa từng món hoặc xóa toàn bộ nhật ký dinh dưỡng và rút lại sự đồng ý trong trang Dinh dưỡng. Nút “Xóa toàn bộ dữ liệu của tôi” trong trang phác đồ xóa hồ sơ, phác đồ, nhật ký dinh dưỡng và xác nhận đồng ý đã lưu.</p>
         </section>
         <section>
           <h2 className="mb-1 font-medium text-zinc-100">Liên hệ</h2>

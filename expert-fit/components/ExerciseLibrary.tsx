@@ -17,11 +17,19 @@ const MUSCLE_TAG: Record<MuscleName, string> = {
 };
 
 /** Khung video: URL động (YouTube/Vimeo/mp4). Chưa có URL thì hiện khung giữ chỗ. */
-export function ExerciseMedia({ exercise, url }: { exercise: PlannedExercise; url?: string }) {
+export function ExerciseMedia({
+  exercise,
+  url,
+  defaultOpen = false,
+}: {
+  exercise: PlannedExercise;
+  url?: string;
+  defaultOpen?: boolean;
+}) {
   const media = resolveMedia(url);
 
   return (
-    <details className="group mt-3 rounded-lg border border-zinc-800 bg-zinc-950/60">
+    <details open={defaultOpen} className="group mt-3 rounded-lg border border-zinc-800 bg-zinc-950/60">
       <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-xs font-medium text-zinc-300 hover:text-yellow-300">
         <span>{media ? '▶ Xem video tham khảo' : 'Video tham khảo (chưa gắn)'}</span>
         <span aria-hidden className="text-zinc-500 transition group-open:rotate-90">›</span>
@@ -62,9 +70,19 @@ export function ExerciseMedia({ exercise, url }: { exercise: PlannedExercise; ur
   );
 }
 
-function ExerciseCard({ exercise, url }: { exercise: PlannedExercise; url?: string }) {
+export function ExerciseDetails({
+  exercise,
+  url,
+  compact = false,
+  mediaExpanded = false,
+}: {
+  exercise: PlannedExercise;
+  url?: string;
+  compact?: boolean;
+  mediaExpanded?: boolean;
+}) {
   return (
-    <li className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+    <div className={compact ? 'space-y-2' : undefined}>
       <div className="flex items-start justify-between gap-3">
         <h4 className="text-sm font-semibold text-zinc-100">{exercise.name}</h4>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${MUSCLE_TAG[exercise.muscle]}`}>
@@ -91,7 +109,15 @@ function ExerciseCard({ exercise, url }: { exercise: PlannedExercise; url?: stri
         {exercise.cues.map((c, i) => <li key={`${i}-${c}`}>{c}</li>)}
       </ul>
 
-      <ExerciseMedia exercise={exercise} url={url} />
+      <ExerciseMedia exercise={exercise} url={url} defaultOpen={mediaExpanded} />
+    </div>
+  );
+}
+
+function ExerciseCard({ exercise, url }: { exercise: PlannedExercise; url?: string }) {
+  return (
+    <li className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+      <ExerciseDetails exercise={exercise} url={url} />
     </li>
   );
 }

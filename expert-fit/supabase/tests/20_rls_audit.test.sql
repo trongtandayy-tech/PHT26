@@ -40,9 +40,11 @@ select pg_temp.pass('không policy nào dùng điều kiện mở (true)',
      and (trim(coalesce(qual,'')) in ('true','(true)') or trim(coalesce(with_check,'')) in ('true','(true)'))) = 0);
 
 -- Quyền bảng
-select pg_temp.pass('anon KHÔNG có quyền nào trên 2 bảng',
+select pg_temp.pass('anon KHÔNG có quyền nào trên các bảng cá nhân',
   not (has_table_privilege('anon','public.expert_plans','select,insert,update,delete')
-    or has_table_privilege('anon','public.user_profiles','select,insert,update,delete')));
+    or has_table_privilege('anon','public.user_profiles','select,insert,update,delete')
+    or has_table_privilege('anon','public.meal_logs','select,insert,update,delete')
+    or has_table_privilege('anon','public.nutrition_consents','select,insert,update,delete')));
 select pg_temp.pass('authenticated KHÔNG có quyền INSERT/UPDATE trực tiếp (chỉ ghi qua server)',
   not (has_table_privilege('authenticated','public.expert_plans','insert')
     or has_table_privilege('authenticated','public.expert_plans','update')
@@ -50,10 +52,15 @@ select pg_temp.pass('authenticated KHÔNG có quyền INSERT/UPDATE trực tiế
     or has_table_privilege('authenticated','public.user_profiles','update')));
 select pg_temp.pass('authenticated vẫn đọc và xóa được dữ liệu của chính mình',
   has_table_privilege('authenticated','public.expert_plans','select')
-  and has_table_privilege('authenticated','public.expert_plans','delete'));
+  and has_table_privilege('authenticated','public.expert_plans','delete')
+  and has_table_privilege('authenticated','public.meal_logs','select')
+  and has_table_privilege('authenticated','public.meal_logs','delete')
+  and has_table_privilege('authenticated','public.nutrition_consents','select')
+  and has_table_privilege('authenticated','public.nutrition_consents','delete'));
 
 -- Khóa ngoại về auth.users với ON DELETE CASCADE
-select pg_temp.pass('user_id là khóa ngoại tới auth.users(id) ON DELETE CASCADE ở cả 2 bảng',
+select pg_temp.pass('user_id là khóa ngoại tới auth.users(id) ON DELETE CASCADE ở cả bảng cá nhân',
   (select count(*) from pg_constraint c
     where c.contype = 'f' and c.confrelid = 'auth.users'::regclass and c.confdeltype = 'c'
-      and c.conrelid in ('public.expert_plans'::regclass, 'public.user_profiles'::regclass)) = 2);
+      and c.conrelid in ('public.expert_plans'::regclass, 'public.user_profiles'::regclass,
+                         'public.meal_logs'::regclass, 'public.nutrition_consents'::regclass)) = 4);

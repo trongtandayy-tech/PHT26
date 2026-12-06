@@ -1,16 +1,17 @@
 /**
- * lib/ai/provider.ts — gọi Gemini hoặc OpenAI bằng fetch (không cần SDK).
+ * lib/ai/provider.ts — gọi Gemini, OpenAI hoặc OpenRouter bằng fetch (không cần SDK).
  * Chỉ chạy ở server (`server-only`): khóa API không bao giờ vào bundle trình duyệt.
  *
  * Chọn nhà cung cấp:
- *   - AI_PROVIDER=gemini|openai (tùy chọn). Nếu đặt, khóa tương ứng là bắt buộc.
- *   - Nếu không đặt: dùng GEMINI_API_KEY nếu có, không thì OPENAI_API_KEY.
+ *   - AI_PROVIDER=gemini|openai|openrouter (tùy chọn). Nếu đặt, khóa tương ứng là bắt buộc.
+ *   - Nếu không đặt: ưu tiên Gemini, tiếp theo OpenAI rồi OpenRouter.
+ * OpenRouter luôn dùng router miễn phí openrouter/free; không cho phép ghi đè model để tránh chọn nhầm model trả phí.
  * Tên model đổi thường xuyên nên cấu hình được: GEMINI_MODEL, OPENAI_MODEL.
  */
 import 'server-only';
 import type { ChatMessage } from '../chatSchema';
 
-export type AiProviderName = 'gemini' | 'openai';
+export type AiProviderName = 'gemini' | 'openai' | 'openrouter';
 
 export interface AiConfig {
   provider: AiProviderName;
@@ -20,9 +21,11 @@ export interface AiConfig {
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash';
 export const DEFAULT_OPENAI_MODEL = 'gpt-4.1-mini';
+export const OPENROUTER_FREE_MODEL = 'openrouter/free';
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const MAX_OUTPUT_TOKENS = 2048; // dư địa cho model có "thinking" (token suy luận tính vào hạn mức này)
 const TEMPERATURE = 0.6;
 /** Chỉ cho phép ký tự an toàn trong tên model (tên model được nối vào URL của Gemini). */
@@ -58,31 +61,42 @@ export class AiProviderError extends Error {
 
 type Env = Record<string, string | undefined>;
 const clean = (v: string | undefined) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined);
+const isAiProviderName = (value: string): value is AiProviderName =>
+  value === 'gemini' || value === 'openai' || value === 'openrouter';
 
 export function resolveAiConfig(env: Env = process.env): AiConfig {
   const gemini = clean(env.GEMINI_API_KEY);
   const openai = clean(env.OPENAI_API_KEY);
+  const openrouter = clean(env.OPENROUTER_API_KEY);
   const requested = clean(env.AI_PROVIDER)?.toLowerCase();
 
-  if (requested && requested !== 'gemini' && requested !== 'openai') {
-    throw new AiConfigError(`AI_PROVIDER không hợp lệ: "${requested}" (chỉ nhận gemini hoặc openai)`);
-  }
   let provider: AiProviderName;
-  if (requested === 'gemini' || requested === 'openai') {
+  if (requested) {
+    if (!isAiProviderName(requested)) {
+      throw new AiConfigError(`AI_PROVIDER không hợp lệ: "${requested}" (chỉ nhận gemini, openai hoặc openrouter)`);
+    }
     provider = requested;
     if (provider === 'gemini' && !gemini) throw new AiConfigError('AI_PROVIDER=gemini nhưng thiếu GEMINI_API_KEY');
     if (provider === 'openai' && !openai) throw new AiConfigError('AI_PROVIDER=openai nhưng thiếu OPENAI_API_KEY');
+    if (provider === 'openrouter' && !openrouter) throw new AiConfigError('AI_PROVIDER=openrouter nhưng thiếu OPENROUTER_API_KEY');
   } else if (gemini) provider = 'gemini';
   else if (openai) provider = 'openai';
-  else throw new AiConfigError('Chưa cấu hình GEMINI_API_KEY hoặc OPENAI_API_KEY');
+  else if (openrouter) provider = 'openrouter';
+  else throw new AiConfigError('Chưa cấu hình GEMINI_API_KEY, OPENAI_API_KEY hoặc OPENROUTER_API_KEY');
 
   const model =
     provider === 'gemini'
       ? clean(env.GEMINI_MODEL) ?? DEFAULT_GEMINI_MODEL
-      : clean(env.OPENAI_MODEL) ?? DEFAULT_OPENAI_MODEL;
-  if (!MODEL_NAME.test(model)) throw new AiConfigError(`Tên model không hợp lệ: "${model.slice(0, 40)}"`);
+      : provider === 'openai'
+        ? clean(env.OPENAI_MODEL) ?? DEFAULT_OPENAI_MODEL
+        : OPENROUTER_FREE_MODEL;
+  if (provider !== 'openrouter' && !MODEL_NAME.test(model)) {
+    throw new AiConfigError(`Tên model không hợp lệ: "${model.slice(0, 40)}"`);
+  }
 
-  return { provider, apiKey: (provider === 'gemini' ? gemini : openai) as string, model };
+  const apiKey = provider === 'gemini' ? gemini : provider === 'openai' ? openai : openrouter;
+  if (!apiKey) throw new AiConfigError(`Thiếu API key cho nhà cung cấp ${provider}`);
+  return { provider, apiKey, model };
 }
 
 /** Model suy luận của OpenAI (o-series, gpt-5…) không nhận `temperature`. */
@@ -136,14 +150,17 @@ export async function generateReply({ config, system, messages, signal, fetchImp
       generationConfig: { temperature: TEMPERATURE, maxOutputTokens: MAX_OUTPUT_TOKENS },
     };
   } else {
-    url = OPENAI_URL;
+    url = provider === 'openai' ? OPENAI_URL : OPENROUTER_URL;
     headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` };
-    body = {
-      model,
-      messages: [{ role: 'system', content: system }, ...messages.map((m) => ({ role: m.role, content: m.content }))],
-      max_completion_tokens: MAX_OUTPUT_TOKENS,
-      ...(isOpenAiReasoningModel(model) ? {} : { temperature: TEMPERATURE }),
-    };
+    const apiMessages = [{ role: 'system', content: system }, ...messages.map((m) => ({ role: m.role, content: m.content }))];
+    body = provider === 'openrouter'
+      ? { model, messages: apiMessages, max_tokens: MAX_OUTPUT_TOKENS, stream: false }
+      : {
+          model,
+          messages: apiMessages,
+          max_completion_tokens: MAX_OUTPUT_TOKENS,
+          ...(isOpenAiReasoningModel(model) ? {} : { temperature: TEMPERATURE }),
+        };
   }
 
   let res: Response;
