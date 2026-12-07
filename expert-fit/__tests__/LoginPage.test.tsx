@@ -43,6 +43,9 @@ describe('LoginPage Google OAuth', () => {
     window.history.replaceState({}, '', '/login?next=%2Fdashboard');
     render(<LoginPage />);
 
+    expect(screen.getByRole('img', { name: 'Mascot PHT - Kỷ luật thép, Sức khỏe vàng' })).toBeTruthy();
+    expect(document.querySelector('video')).toBeNull();
+
     fireEvent.click(screen.getByRole('button', { name: /tiếp tục với google/i }));
 
     await waitFor(() => expect(signInWithOAuth).toHaveBeenCalledTimes(1));

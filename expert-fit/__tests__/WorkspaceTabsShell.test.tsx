@@ -15,6 +15,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
+vi.mock('next/image', () => ({
+  default: ({ alt, ...rest }: { alt: string }) => <img alt={alt} {...rest} />,
+}));
 vi.mock('@/components/SignOutButton', () => ({ default: () => <button type="button">Đăng xuất</button> }));
 
 import WorkspaceTabsShell from '../components/WorkspaceTabsShell';
@@ -43,6 +46,8 @@ describe('WorkspaceTabsShell', () => {
   it('provides home and back navigation on each workspace section', async () => {
     render(<WorkspaceTabsShell><p>Nội dung mục</p></WorkspaceTabsShell>);
     expect((await screen.findByRole('link', { name: 'Trang chủ' })).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: 'PHT Sống Khỏe - Trang chủ' }).querySelector('img')?.getAttribute('src')).toBe('/brand/pht-mascot.png');
+    expect(document.querySelector('.pht-workspace')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Quay lại/ }));
     expect(navigation.push).toHaveBeenCalledWith('/');
   });

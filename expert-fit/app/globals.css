@@ -1,11 +1,104 @@
 @import "tailwindcss";
 
+@theme {
+  --color-emerald-300: #86efac;
+  --color-emerald-400: #4ade80;
+  --color-emerald-500: #22c55e;
+  --color-emerald-600: #16a34a;
+  --color-emerald-700: #15803d;
+  --color-emerald-800: #166534;
+  --color-emerald-950: #052e16;
+}
+
+@layer base {
+  :root {
+    --brand-green: #078a30;
+    --brand-green-bright: #22c55e;
+    --brand-blue: #0ea5e9;
+    --brand-yellow: #facc15;
+    --brand-red: #ef4444;
+  }
+}
+
 .dashboard-shell {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at 12% 0%, rgb(34 197 94 / 12%), transparent 36rem),
-    radial-gradient(ellipse at 92% 18%, rgb(250 204 21 / 7%), transparent 32rem),
-    #09090b;
+    radial-gradient(ellipse at 12% 0%, rgb(34 197 94 / 19%), transparent 36rem),
+    radial-gradient(ellipse at 92% 18%, rgb(14 165 233 / 12%), transparent 32rem),
+    radial-gradient(ellipse at 52% 100%, rgb(250 204 21 / 7%), transparent 34rem),
+    #07130b;
+}
+
+.pht-workspace {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 4% 0%, rgb(34 197 94 / 10%), transparent 34rem),
+    radial-gradient(ellipse at 100% 42%, rgb(14 165 233 / 6%), transparent 32rem),
+    #07130b;
+  color: #f0fdf4;
+}
+
+.pht-workspace > header {
+  border-color: rgb(74 222 128 / 20%);
+  background: rgb(5 22 10 / 94%);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+}
+
+.pht-workspace [class~="border-zinc-800"],
+.pht-workspace [class~="border-zinc-700"] {
+  border-color: rgb(74 222 128 / 18%);
+}
+
+.pht-workspace [class~="bg-zinc-950"] {
+  background-color: #07140b;
+}
+
+.pht-workspace [class~="bg-zinc-950/50"] {
+  background-color: rgb(5 20 9 / 50%);
+}
+
+.pht-workspace [class~="bg-zinc-950/60"] {
+  background-color: rgb(5 20 9 / 60%);
+}
+
+.pht-workspace [class~="bg-zinc-950/70"] {
+  background-color: rgb(5 20 9 / 70%);
+}
+
+.pht-workspace [class~="bg-zinc-900"] {
+  background-color: #0c2113;
+}
+
+.pht-workspace [class~="bg-zinc-900/50"] {
+  background-color: rgb(12 33 19 / 50%);
+}
+
+.pht-workspace [class~="bg-zinc-900/55"] {
+  background-color: rgb(12 33 19 / 55%);
+}
+
+.pht-workspace [class~="bg-zinc-900/60"] {
+  background-color: rgb(12 33 19 / 60%);
+}
+
+.pht-workspace [class~="bg-zinc-900/65"] {
+  background-color: rgb(12 33 19 / 65%);
+}
+
+.pht-workspace [class~="bg-zinc-900/70"] {
+  background-color: rgb(12 33 19 / 70%);
+}
+
+.pht-workspace [class~="bg-zinc-900/75"] {
+  background-color: rgb(12 33 19 / 75%);
+}
+
+.pht-workspace [class~="bg-zinc-900/80"] {
+  background-color: rgb(12 33 19 / 80%);
+}
+
+.pht-workspace [class~="bg-zinc-950/80"] {
+  background-color: rgb(5 20 9 / 80%);
 }
 
 /* Hiệu ứng mở khung chat của CoachChatbot */

@@ -4,8 +4,10 @@
   align-items: center;
   justify-content: center;
   padding: 32px;
-  background-color: #e6f2e9;
-  background-image: linear-gradient(135deg, rgb(20 38 31 / 35%), rgb(31 94 57 / 25%)), url("/auth/bg.png");
+  background-color: #effaf2;
+  background-image:
+    radial-gradient(ellipse at 12% 12%, rgb(34 197 94 / 20%), transparent 42%),
+    radial-gradient(ellipse at 88% 82%, rgb(14 165 233 / 16%), transparent 40%);
   background-position: center;
   background-size: cover;
   color: #14261f;
@@ -26,55 +28,16 @@
   flex: 1.1;
   min-width: 0;
   overflow: hidden;
-  background: #1f5e39;
+  background: linear-gradient(145deg, #f8fff8, #e8f7ff);
 }
 
-.video,
-.visualShade {
+.mascot {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-}
-
-.video {
-  object-fit: cover;
-}
-
-.visualShade {
-  background: linear-gradient(180deg, rgb(15 35 25 / 15%) 10%, rgb(15 35 25 / 78%) 100%);
-}
-
-.visualCopy {
-  position: absolute;
-  right: 40px;
-  bottom: 44px;
-  left: 40px;
-  color: #fff;
-}
-
-.visualBrand {
-  display: inline-block;
-  margin-bottom: 20px;
-  font-size: 1.1rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.visualTitle {
-  max-width: 440px;
-  margin: 0 0 12px;
-  color: inherit;
-  font-size: clamp(1.8rem, 3vw, 2.6rem);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.visualText {
-  max-width: 380px;
-  margin: 0;
-  color: rgb(255 255 255 / 85%);
-  line-height: 1.6;
+  object-fit: contain;
+  padding: 16px;
 }
 
 .panel {
@@ -97,7 +60,7 @@
 .brand {
   display: inline-block;
   margin-bottom: 28px;
-  color: #2b7a4b;
+  color: #15803d;
   font-size: 1.2rem;
   font-weight: 700;
   text-decoration: none;
@@ -105,7 +68,7 @@
 
 .heading {
   margin: 0 0 8px;
-  color: #1f5e39;
+  color: #166534;
   font-size: 1.8rem;
   font-weight: 700;
   line-height: 1.3;
@@ -145,8 +108,8 @@
 }
 
 .input:focus {
-  border-color: #2b7a4b;
-  box-shadow: 0 0 0 3px rgb(43 122 75 / 14%);
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgb(34 197 94 / 18%);
 }
 
 .primaryButton,
@@ -167,14 +130,14 @@
 
 .primaryButton {
   margin-top: 20px;
-  border: 1px solid #2b7a4b;
-  background: #2b7a4b;
+  border: 1px solid #16a34a;
+  background: #16a34a;
   color: #fff;
 }
 
 .primaryButton:hover:not(:disabled) {
-  border-color: #1f5e39;
-  background: #1f5e39;
+  border-color: #15803d;
+  background: #15803d;
 }
 
 .googleButton {
@@ -231,7 +194,7 @@
 .linkButton {
   border: 0;
   background: transparent;
-  color: #2b7a4b;
+  color: #15803d;
   font: inherit;
   cursor: pointer;
 }
@@ -267,14 +230,14 @@
 .googleButton:focus-visible,
 .textButton:focus-visible,
 .linkButton:focus-visible {
-  outline: 3px solid #f2b33d;
+  outline: 3px solid #0ea5e9;
   outline-offset: 3px;
 }
 
 @media (max-width: 760px) {
   .page {
     padding: 0;
-    background: #e6f2e9;
+    background: #effaf2;
   }
 
   .card {
@@ -286,25 +249,6 @@
   .visual {
     flex: none;
     min-height: 210px;
-  }
-
-  .visualCopy {
-    right: 24px;
-    bottom: 24px;
-    left: 24px;
-  }
-
-  .visualBrand {
-    margin-bottom: 10px;
-  }
-
-  .visualTitle {
-    max-width: 520px;
-    font-size: 1.65rem;
-  }
-
-  .visualText {
-    display: none;
   }
 
   .panel {

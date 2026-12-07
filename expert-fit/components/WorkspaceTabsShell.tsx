@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import SignOutButton from '@/components/SignOutButton';
@@ -78,10 +79,21 @@ export default function WorkspaceTabsShell({ children }: { children: React.React
   if (!activeTab) return <>{children}</>;
 
   return (
-    <>
+    <div className="pht-workspace">
       <header className="border-b border-zinc-800 bg-zinc-950/95 px-4 py-3 text-zinc-100">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
+            <Link href="/" aria-label="PHT Sống Khỏe - Trang chủ" className="mr-1 inline-flex items-center gap-2 rounded-xl p-1.5 transition hover:bg-emerald-950/60">
+              <Image
+                src="/brand/pht-mascot.png"
+                alt=""
+                width={42}
+                height={42}
+                priority
+                className="h-10 w-10 rounded-xl bg-white object-cover ring-1 ring-emerald-300/50"
+              />
+              <span className="hidden text-sm font-bold tracking-wide text-emerald-200 sm:inline">PHT <span className="text-yellow-300">Sống Khỏe</span></span>
+            </Link>
             <Link href="/" className="rounded-lg border border-zinc-700 px-3 py-2 text-sm font-medium hover:border-emerald-400">
               Trang chủ
             </Link>
@@ -142,6 +154,6 @@ export default function WorkspaceTabsShell({ children }: { children: React.React
         </div>
       </header>
       {children}
-    </>
+    </div>
   );
 }

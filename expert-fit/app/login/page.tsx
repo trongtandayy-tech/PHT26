@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 import styles from './login.module.css';
@@ -26,7 +27,6 @@ function apiErrorMessage(payload: unknown, fallback: string): string {
 
 export default function LoginPage() {
   const router = useRouter();
-  const videoRef = useRef<HTMLVideoElement>(null);
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -40,10 +40,6 @@ export default function LoginPage() {
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      videoRef.current?.pause();
-    }
-
     const error = new URLSearchParams(window.location.search).get('error');
     if (error === 'confirm') {
       setMessage('Liên kết xác nhận không hợp lệ hoặc đã hết hạn. Hãy đăng nhập hoặc đăng ký lại.');
@@ -180,24 +176,14 @@ export default function LoginPage() {
     <main className={styles.page}>
       <div className={styles.card}>
         <section className={styles.visual} aria-label="Sống Khoẻ">
-          <video
-            ref={videoRef}
-            className={styles.video}
-            autoPlay
-            muted
-            loop
-            playsInline
-            poster="/auth/bg.png"
-            aria-hidden="true"
-          >
-            <source src="/auth/running.mp4" type="video/mp4" />
-          </video>
-          <div className={styles.visualShade} />
-          <div className={styles.visualCopy}>
-            <span className={styles.visualBrand}>Sống Khoẻ</span>
-            <h2 className={styles.visualTitle}>Bắt đầu hành trình khỏe mạnh của bạn</h2>
-            <p className={styles.visualText}>Tập luyện và dinh dưỡng phù hợp, từng ngày một.</p>
-          </div>
+          <Image
+            src="/brand/pht-mascot.png"
+            alt="Mascot PHT - Kỷ luật thép, Sức khỏe vàng"
+            fill
+            priority
+            sizes="(max-width: 760px) 100vw, 55vw"
+            className={styles.mascot}
+          />
         </section>
 
         <section className={styles.panel}>
