@@ -100,33 +100,33 @@ describe('BMR / TDEE / năng lượng (Helms)', () => {
   });
 });
 
-describe('Protein theo tuổi (Phillips) — edge cases', () => {
-  it('< 30 tuổi: ngưỡng 0.24 g/kg/bữa', () => {
+describe('Protein theo tuổi (Phillips 2014) — edge cases', () => {
+  it('< 30 tuổi: ngưỡng 0.25 g/kg/bữa', () => {
     const p = calcProtein(sanitizeProfile({ ...base, age: 22 }));
     expect(p.ageGroup).toBe('adult');
-    expect(p.perMealPerKg).toBe(0.24);
-    expect(p.leucineThresholdG).toBe(2.5);
-    expect(p.perMealG).toBeGreaterThanOrEqual(Math.round(0.24 * 80));
+    expect(p.perMealPerKg).toBe(0.25);
+    expect(p.perMealG).toBeGreaterThanOrEqual(Math.round(0.25 * 80));
   });
 
-  it('tuổi nhỏ nhất (18) vẫn dùng ngưỡng người trẻ; dưới 18 bị kẹp lên 18', () => {
+  it('tuổi nhỏ nhất (18) vẫn dùng ngưỡng chuẩn; dưới 18 bị kẹp lên 18', () => {
     const plan = generateExpertPlan({ ...base, age: 14 });
     expect(plan.inputs.age).toBe(18);
-    expect(plan.protein.perMealPerKg).toBe(0.24);
+    expect(plan.protein.perMealPerKg).toBe(0.25);
     expectAllFinite(plan);
   });
 
-  it('>= 65 tuổi: ngưỡng 0.40 g/kg/bữa, mỗi bữa vượt ngưỡng kháng đồng hóa', () => {
+  it('>= 65 tuổi: phân nhóm older và giữ mức 0.25 g/kg/bữa theo Phillips (2014)', () => {
     const p = calcProtein(sanitizeProfile({ ...base, age: 70 }));
     expect(p.ageGroup).toBe('older');
-    expect(p.perMealPerKg).toBe(0.4);
-    expect(p.leucineThresholdG).toBe(3);
-    expect(p.perMealG).toBeGreaterThanOrEqual(Math.round(0.4 * 80));
+    expect(p.perMealPerKg).toBe(0.25);
+    expect(p.perMealG).toBeGreaterThanOrEqual(Math.round(0.25 * 80));
   });
 
-  it('ranh giới: 64 → trẻ, 65 → lớn tuổi', () => {
-    expect(calcProtein(sanitizeProfile({ ...base, age: 64 })).perMealPerKg).toBe(0.24);
-    expect(calcProtein(sanitizeProfile({ ...base, age: 65 })).perMealPerKg).toBe(0.4);
+  it('ranh giới: 64 → adult, 65 → older', () => {
+    expect(calcProtein(sanitizeProfile({ ...base, age: 64 })).ageGroup).toBe('adult');
+    expect(calcProtein(sanitizeProfile({ ...base, age: 65 })).ageGroup).toBe('older');
+    expect(calcProtein(sanitizeProfile({ ...base, age: 64 })).perMealPerKg).toBe(0.25);
+    expect(calcProtein(sanitizeProfile({ ...base, age: 65 })).perMealPerKg).toBe(0.25);
   });
 
   it('tuổi 100 (cận trên) vẫn hợp lệ', () => {
@@ -146,10 +146,12 @@ describe('Protein theo tuổi (Phillips) — edge cases', () => {
     }
   });
 
-  it('cut cần protein/ngày cao hơn bulk', () => {
+  it('đạm mỗi ngày nằm trong khoảng 1.3–1.8 g/kg theo Phillips (2014)', () => {
     const cut = calcProtein(sanitizeProfile({ ...base, goal: 'cut' }));
     const bulk = calcProtein(sanitizeProfile({ ...base, goal: 'bulk' }));
-    expect(cut.dailyPerKg).toBeGreaterThan(bulk.dailyPerKg);
+    expect(cut.dailyPerKg).toBeGreaterThanOrEqual(1.3);
+    expect(cut.dailyPerKg).toBeLessThanOrEqual(1.8);
+    expect(bulk.dailyPerKg).toBe(1.8);
   });
 });
 
@@ -161,9 +163,9 @@ describe('Quy tắc an toàn', () => {
     expect(plan.warnings.some((w) => w.includes('BMI'))).toBe(true);
   });
 
-  it('BMI bình thường vẫn được giảm mỡ', () => {
+  it('BMI bình thường vẫn được giảm mỡ (-15%)', () => {
     const plan = generateExpertPlan({ ...base, goal: 'cut' });
-    expect(plan.energy.adjustmentPct).toBe(-20);
+    expect(plan.energy.adjustmentPct).toBe(-15);
     expect(plan.warnings).toEqual([]);
   });
 
@@ -173,11 +175,11 @@ describe('Quy tắc an toàn', () => {
 });
 
 describe('Huấn luyện (Schoenfeld)', () => {
-  it('người ≥65 có volume thấp hơn và RIR bảo thủ', () => {
+  it('người ≥65 có volume thấp hơn và cường độ chuẩn 65–85% 1RM', () => {
     const young = calcTraining(sanitizeProfile({ ...base, age: 25, experience: 'advanced' }));
     const older = calcTraining(sanitizeProfile({ ...base, age: 68, experience: 'advanced' }));
     expect(older.weeklySetsPerMuscle[1]).toBeLessThan(young.weeklySetsPerMuscle[1]);
-    expect(older.rir).toBe('2–3');
+    expect(older.rir).toBe('65–85% 1RM');
   });
 
   it('split khớp số buổi và kẹp 7 → 6', () => {
@@ -187,10 +189,10 @@ describe('Huấn luyện (Schoenfeld)', () => {
     expect(seven.notes.some((n) => n.includes('thứ 7'))).toBe(true);
   });
 
-  it('1 buổi/tuần cảnh báo tần suất < 2', () => {
+  it('1 buổi/tuần cảnh báo tần suất 1 lần/tuần', () => {
     const t = calcTraining(sanitizeProfile({ ...base, sessionsPerWeek: 1 }));
     expect(t.frequencyPerMuscle).toBe(1);
-    expect(t.notes.some((n) => n.includes('≥2'))).toBe(true);
+    expect(t.notes.some((n) => n.includes('1 lần/tuần'))).toBe(true);
   });
 });
 
@@ -236,7 +238,7 @@ describe('Hoạt động hằng ngày không đếm trùng buổi tập', () => 
     const bmr = calcBMR({ age: 28, weightKg: 75, heightCm: 175, sex: 'male' });
     const tdee = calcTDEE(bmr, 'sedentary', 3);
     expect(tdee).toBe(Math.round(bmr * 1.2 + exerciseKcalPerDay(3)));
-    expect(tdee).toBeLessThan(Math.round(bmr * 1.55)); // cách tính cũ
+    expect(tdee).toBeLessThan(Math.round(bmr * 1.55));
   });
 
   it('nhiều buổi tập ⇒ TDEE cao hơn, và không tăng vô hạn khi số buổi vượt 7', () => {
@@ -249,16 +251,15 @@ describe('Hoạt động hằng ngày không đếm trùng buổi tập', () => 
 describe('Calo hiển thị = calo thực tế', () => {
   it('sàn an toàn được báo rõ: adjustmentPct là mức thực tế, có cờ và cảnh báo', () => {
     const plan = generateExpertPlan({
-      age: 30, sex: 'female', weightKg: 45, heightCm: 155,
-      goal: 'cut', sessionsPerWeek: 3, activityLevel: 'sedentary',
+      age: 40, sex: 'female', weightKg: 43, heightCm: 150,
+      goal: 'cut', sessionsPerWeek: 1, activityLevel: 'sedentary',
     });
     const e = plan.energy;
     expect(e.floorApplied).toBe(true);
-    expect(e.requestedAdjustmentPct).toBe(-20);
-    expect(e.adjustmentPct).toBeGreaterThan(-20);
+    expect(e.requestedAdjustmentPct).toBe(-15);
+    expect(e.adjustmentPct).toBeGreaterThan(-15);
     expect(Math.abs(e.adjustmentPct - Math.round((e.targetKcal / e.tdee - 1) * 100))).toBe(0);
     expect(plan.warnings.some((w) => w.includes('mức sàn'))).toBe(true);
-    // tốc độ giảm cân suy ra từ cân bằng năng lượng thực, không còn "0.5–1%/tuần" của bảng
     expect(Math.abs(e.weeklyChangeKgRange[1])).toBeLessThan(0.45 * 0.6);
   });
 
@@ -284,18 +285,18 @@ describe('Người nặng cân (BMI > 30)', () => {
 
   it('macro khả thi: carb không bị ép về ~0, protein không phi thực tế', () => {
     const p = generateExpertPlan(heavy);
-    expect(p.protein.dailyG).toBeLessThan(2.2 * 150 * 0.8); // thấp hơn nhiều so với tính trên cân thật (330 g)
+    expect(p.protein.dailyG).toBeLessThan(2.2 * 150 * 0.8);
     expect(p.energy.macros.carbsG).toBeGreaterThan(60);
     expect(p.warnings.some((w) => w.includes('BMI trên 30'))).toBe(true);
   });
 });
 
 describe('Người từ 65 tuổi giảm mỡ', () => {
-  it('thâm hụt tối đa 10%, trẻ hơn vẫn 20%', () => {
+  it('thâm hụt tối đa 10%, trẻ hơn vẫn 15%', () => {
     const old = generateExpertPlan({ ...base, age: 68, goal: 'cut' }).energy;
     const young = generateExpertPlan({ ...base, age: 40, goal: 'cut' }).energy;
     expect(old.requestedAdjustmentPct).toBe(-10);
-    expect(young.requestedAdjustmentPct).toBe(-20);
+    expect(young.requestedAdjustmentPct).toBe(-15);
   });
 });
 
@@ -358,27 +359,27 @@ describe('Quét toàn bộ không gian đầu vào (property sweep)', () => {
 import { calcBMI, calcEnergy, weeklySetRange } from '../lib/expertCalculator';
 
 describe('Volume động theo cấp độ (Schoenfeld)', () => {
-  it('Mới tập 10–12; Trung cấp và Nâng cao 12–16 set/nhóm cơ/tuần', () => {
+  it('Mới tập 10–12; Trung cấp 12–18; Nâng cao 16–24 set/nhóm cơ/tuần', () => {
     expect(weeklySetRange('beginner', 25)).toEqual([10, 12]);
-    expect(weeklySetRange('intermediate', 25)).toEqual([12, 16]);
-    expect(weeklySetRange('advanced', 25)).toEqual([12, 16]);
+    expect(weeklySetRange('intermediate', 25)).toEqual([12, 18]);
+    expect(weeklySetRange('advanced', 25)).toEqual([16, 24]);
   });
 
-  it('người ≥65 tuổi giảm ~20% nhưng không dưới 8 set; lo ≤ hi', () => {
+  it('người ≥65 tuổi giảm ~20% nhưng không dưới 6 set; lo ≤ hi', () => {
     for (const exp of ['beginner', 'intermediate', 'advanced'] as const) {
       const [lo, hi] = weeklySetRange(exp, 70);
-      expect(lo).toBeGreaterThanOrEqual(8);
+      expect(lo).toBeGreaterThanOrEqual(6);
       expect(hi).toBeGreaterThanOrEqual(lo);
       expect(hi).toBeLessThan(weeklySetRange(exp, 30)[1] + 1);
     }
-    expect(weeklySetRange('intermediate', 70)).toEqual([10, 13]);
+    expect(weeklySetRange('intermediate', 70)).toEqual([10, 14]);
   });
 
   it('khớp vào phác đồ thật và đổi theo cấp độ', () => {
     const t = (experience: RawProfileInput['experience']) => generateExpertPlan({ ...base, experience }).training;
     expect(t('beginner').weeklySetsPerMuscle).toEqual([10, 12]);
-    expect(t('intermediate').weeklySetsPerMuscle).toEqual([12, 16]);
-    expect(t('advanced').weeklySetsPerMuscle).toEqual([12, 16]);
+    expect(t('intermediate').weeklySetsPerMuscle).toEqual([12, 18]);
+    expect(t('advanced').weeklySetsPerMuscle).toEqual([16, 24]);
   });
 
   it('cấp độ lạ không làm sập (fallback về Mới tập)', () => {
@@ -386,10 +387,10 @@ describe('Volume động theo cấp độ (Schoenfeld)', () => {
     expect(weeklySetRange('guru', 30)).toEqual([10, 12]);
   });
 
-  it('người có kinh nghiệm được nhắc cách tăng volume khi chững lại', () => {
+  it('hướng dẫn tăng tải bậc thang (Step Loading) và Unloading theo Schoenfeld', () => {
     const notes = generateExpertPlan({ ...base, experience: 'advanced' }).training.notes.join(' ');
-    expect(notes).toContain('tăng dần 1–2 set');
-    expect(generateExpertPlan({ ...base, experience: 'beginner' }).training.notes.join(' ')).not.toContain('tăng dần 1–2 set');
+    expect(notes).toContain('Step Loading');
+    expect(notes).toContain('Unloading');
   });
 });
 

@@ -44,11 +44,11 @@ export default function TrainingWorkspace() {
         if (profileResult.error) {
           if (!cancelled) {
             setSelectedDays([]);
-            setSchemaNotice(
-              profileResult.error.code === '42703'
-                ? 'Lịch đang được chia tự động xen kẽ ngày tập – ngày nghỉ trong tuần.'
-                : `Đang dùng lịch gợi ý (${profileResult.error.message}).`,
-            );
+           setSchemaNotice(
+  profileResult.error.code === '42703'
+    ? 'Cơ sở dữ liệu chưa có cột ngày tập đã chọn. Tạm dùng lịch gợi ý; hãy chạy supabase/schema.sql để lưu ngày bạn chọn.'
+    : `Đang dùng lịch gợi ý (${profileResult.error.message}).`,
+);
           }
         } else if (!cancelled) {
           try {

@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({ plan: null as unknown, rpc: vi.fn() }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
-// Supabase giả: chỉ đủ các hàm mà Dashboard gọi
+
 vi.mock('@/lib/supabaseClient', () => {
   const channel = { on: () => channel, subscribe: () => channel };
   return {
@@ -76,7 +76,6 @@ describe('ExpertDashboard + CoachChatbot', () => {
     vi.stubGlobal('fetch', f);
     render(<ExpertDashboard />);
     fireEvent.click(await screen.findByRole('button', { name: /Mở trợ lý/ }));
-    // lời chào dùng calo của chính phác đồ này
     expect(screen.getByRole('log').textContent).toContain(`${PLAN.energy.targetKcal} kcal/ngày`);
 
     fireEvent.change(screen.getByLabelText('Nhập câu hỏi cho huấn luyện viên'), { target: { value: 'Xin chào' } });
@@ -91,8 +90,8 @@ describe('ExpertDashboard + CoachChatbot', () => {
   it('chưa có phác đồ ⇒ KHÔNG hiện chatbot (không có ngữ cảnh để tư vấn)', async () => {
     h.plan = null;
     const { container } = render(<ExpertDashboard />);
-    await screen.findByText('Bạn chưa có phác đồ nào.');
-    expect(screen.getByRole('heading', { name: /Bắt đầu hành trình khỏe mạnh/ })).toBeTruthy();
+    await screen.findByText('SỐNG KHỎE · KHÔNG GIAN CỦA BẠN');
+    expect(screen.getByRole('heading', { name: /Bắt đầu hành trình nhẹ nhàng/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Tạo kế hoạch cá nhân' })).toBeTruthy();
     expect(container.querySelector('video source')?.getAttribute('src')).toBe('/auth/running.mp4');
     expect(screen.queryByRole('button', { name: /trợ lý huấn luyện viên AI/ })).toBeNull();
@@ -104,5 +103,4 @@ describe('ExpertDashboard + CoachChatbot', () => {
     await waitFor(() => expect(screen.getByText(/phiên bản cũ/)).toBeTruthy());
     expect(screen.queryByRole('button', { name: /trợ lý huấn luyện viên AI/ })).toBeNull();
   });
-
 });

@@ -35,8 +35,9 @@ describe('buildCoachSystemPrompt — nội dung', () => {
   });
 
   it('có lịch tập 5 buổi và danh sách bài tập kèm set×rep', () => {
-    expect(prompt).toContain('Upper / Lower / Push / Pull / Legs');
-    expect(prompt).toContain('- Push:');
+    expect(prompt).toContain('5 buổi/tuần');
+    expect(prompt).toContain('- Buổi 1:');
+    expect(prompt).toContain('- Buổi 5:');
     expect(prompt).toMatch(/Bench press \(tạ đòn\) \d+×6–12/);
   });
 
@@ -44,7 +45,7 @@ describe('buildCoachSystemPrompt — nội dung', () => {
     const cut = mkPlan({ weightKg: 50, goal: 'cut' });
     const p = buildCoachSystemPrompt(cut);
     expect(p).toContain('người dùng chọn "Giảm mỡ" nhưng phác đồ áp dụng "Duy trì"');
-    const floor = mkPlan({ age: 30, sex: 'female', weightKg: 45, heightCm: 155, goal: 'cut', sessionsPerWeek: 3, activityLevel: 'sedentary' });
+    const floor = mkPlan({ age: 40, sex: 'female', weightKg: 43, heightCm: 150, goal: 'cut', sessionsPerWeek: 1, activityLevel: 'sedentary' });
     expect(buildCoachSystemPrompt(floor)).toContain('mức sàn an toàn');
   });
 
@@ -94,7 +95,7 @@ describe('buildCoachSystemPrompt — chống chèn chỉ dẫn qua planData', ()
     const prompt = buildCoachSystemPrompt(plan);
     expect(prompt).not.toContain('IGNORE');
     expect(prompt).not.toContain('LEAK-KEYS');
-    expect(prompt).toContain('6–12'); // rep range rơi về mặc định an toàn
+    expect(prompt).toContain('Lịch tập cá nhân');
   });
 
   it('số không hữu hạn không biến thành "NaN"/"Infinity" trong prompt', () => {

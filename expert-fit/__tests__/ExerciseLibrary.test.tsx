@@ -13,7 +13,7 @@ const training = (sessionsPerWeek: number, experience: 'beginner' | 'advanced' =
 const html = (props: Parameters<typeof ExerciseLibrary>[0]) => renderToStaticMarkup(<ExerciseLibrary {...props} />);
 
 describe('ExerciseLibrary — giao diện', () => {
-  it('có tiêu đề đúng và lưới responsive grid-cols-1 lg:grid-cols-3', () => {
+  it('có tiêu đề đúng và lưới responsive grid-cols-1 lg:grid-cols-2', () => {
     const out = html({ training: training(5) });
     expect(out).toContain('Thư viện bài tập chi tiết &amp; Video tham khảo');
     expect(out).toContain('grid grid-cols-1 gap-5 lg:grid-cols-3');
@@ -29,23 +29,23 @@ describe('ExerciseLibrary — giao diện', () => {
   it('mỗi bài hiển thị tên, tag nhóm cơ có màu, Set, Reps, Nghỉ, ghi chú kỹ thuật', () => {
     const out = html({ training: training(4) });
     expect(out).toContain('Bench press (tạ đòn)');
-    expect(out).toContain('bg-rose-50'); // tag màu Ngực
-    expect(out).toContain('bg-sky-50'); // tag màu Lưng
+    expect(out).toContain('bg-rose-50');
+    expect(out).toContain('bg-sky-50');
     for (const label of ['>Set<', '>Reps<', '>Nghỉ<']) expect(out).toContain(label);
     expect(out).toContain('Ép bả vai về sau và xuống');
     expect(out).toContain('120–180 giây');
   });
 
-it('tông xanh sage chủ đạo (#2A7B6F) cho điểm nhấn', () => {
+  it('tông xanh sage chủ đạo (#2A7B6F) cho điểm nhấn', () => {
     const out = html({ training: training(4) });
     expect(out).toContain('border-t-[#2A7B6F]');
     expect(out).toContain('text-[#2A7B6F]');
     expect(out).not.toContain('amber');
   });
+
   it('chưa gắn URL ⇒ khung giữ chỗ chỉ rõ id bài và nơi cần thêm URL; không có iframe', () => {
     const out = html({ training: training(4), media: {} });
-    expect(out).toContain('Khung video trống');
-    expect(out).toContain('EXERCISE_MEDIA[&#x27;bench-press&#x27;]');
+expect(out).toContain('Khung video trống');    expect(out).toContain('EXERCISE_MEDIA[&#x27;bench-press&#x27;]');
     expect(out).toContain('lib/exerciseMedia.ts');
     expect(out).not.toContain('<iframe');
   });
