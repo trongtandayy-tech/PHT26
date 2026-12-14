@@ -20,20 +20,25 @@ export default function TrainingCalendar({
   const sessions = buildExerciseLibrary(training);
 
   return (
-    <section className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-900/55 p-4 sm:p-5" aria-labelledby="training-calendar-title">
+    <section
+      className="mb-6 rounded-2xl border border-[#E6E1D6] bg-white p-4 shadow-[0_2px_14px_rgba(30,41,59,0.04)] sm:p-5"
+      aria-labelledby="training-calendar-title"
+    >
       <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 id="training-calendar-title" className="text-lg font-semibold text-zinc-100">Lịch tập tuần này</h2>
-          <p className="mt-1 text-xs text-zinc-500">
+          <h2 id="training-calendar-title" className="text-lg font-bold text-slate-800">Lịch tập tuần này</h2>
+          <p className="mt-1 text-xs text-slate-500">
             {selectedDays.length
               ? 'Đã xếp theo những ngày bạn chọn.'
               : 'Lịch linh hoạt được xếp đều trong tuần, có ngày nghỉ xen kẽ.'}
           </p>
         </div>
-        <span className="rounded-full border border-zinc-700 px-3 py-1 text-xs text-zinc-300">{training.splitName}</span>
+        <span className="rounded-full border border-[#B7DDD4] bg-[#EAF5F2] px-3 py-1 text-xs font-semibold text-[#1F5C53]">
+          {training.splitName}
+        </span>
       </header>
 
-      <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7" aria-label="Các buổi tập trong tuần">
+      <ol className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7" aria-label="Các buổi tập trong tuần">
         {week.map(({ id, label, shortLabel, workout, isToday }) => {
           const session = workout ? sessions.find((item) => item.appliesTo.includes(workout.name)) : null;
           const expanded = expandedDays.includes(id);
@@ -51,13 +56,13 @@ export default function TrainingCalendar({
                   aria-expanded={selected}
                   aria-controls={detailsId}
                   onClick={() => setSelectedExercise(selected ? null : exerciseKey)}
-                  className="flex w-full items-center justify-between gap-2 rounded-md py-1 text-left text-[11px] hover:text-yellow-300"
+                  className="flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left text-[11px] transition hover:bg-white hover:text-[#2A7B6F]"
                 >
-                  <span className="truncate text-zinc-300">{exercise.name}</span>
-                  <span className="shrink-0 tabular-nums text-zinc-500">{exercise.sets}×{exercise.reps}</span>
+                  <span className="truncate font-medium text-slate-700">{exercise.name}</span>
+                  <span className="shrink-0 tabular-nums text-slate-500">{exercise.sets}×{exercise.reps}</span>
                 </button>
                 {selected && (
-                  <div id={detailsId} className="mt-2 rounded-lg border border-zinc-800 bg-zinc-950/80 p-2">
+                  <div id={detailsId} className="mt-2 rounded-xl border border-[#E6E1D6] bg-white p-2.5 shadow-xs">
                     <ExerciseDetails
                       exercise={exercise}
                       url={EXERCISE_MEDIA[exercise.id]}
@@ -74,21 +79,27 @@ export default function TrainingCalendar({
             <li
               key={id}
               aria-current={isToday ? 'date' : undefined}
-              className={`min-w-0 rounded-xl border p-3 ${
-                isToday ? 'border-yellow-400/70 bg-yellow-400/5' : 'border-zinc-800 bg-zinc-950/50'
+              className={`min-w-0 rounded-xl border p-3 transition ${
+                isToday
+                  ? 'border-[#2A7B6F] bg-[#EAF5F2]/65 ring-1 ring-[#2A7B6F]/30'
+                  : 'border-[#ECE7DD] bg-[#FAF8F4]'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-zinc-400 sm:hidden">{label}</span>
-                <span className="hidden text-xs font-medium text-zinc-400 sm:inline">{shortLabel}</span>
-                {isToday && <span className="text-[10px] font-semibold uppercase tracking-wide text-yellow-300">Hôm nay</span>}
+                <span className="text-xs font-semibold text-slate-500 sm:hidden">{label}</span>
+                <span className="hidden text-xs font-semibold text-slate-500 sm:inline">{shortLabel}</span>
+                {isToday && (
+                  <span className="rounded-full bg-[#2A7B6F] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+                    Hôm nay
+                  </span>
+                )}
               </div>
               {workout ? (
                 <>
-                  <h3 className="mt-2 truncate text-sm font-semibold text-zinc-100">{workout.name}</h3>
-                  <p className="mt-1 truncate text-[11px] text-zinc-500">{workout.focus.join(', ')}</p>
+                  <h3 className="mt-2 truncate text-sm font-bold text-slate-800">{workout.name}</h3>
+                  <p className="mt-1 truncate text-[11px] text-slate-500">{workout.focus.join(', ')}</p>
                   {session && (
-                    <ul className="mt-3 space-y-1.5 border-t border-zinc-800 pt-2">
+                    <ul className="mt-3 space-y-1.5 border-t border-[#E6E1D6] pt-2">
                       {session.exercises.slice(0, 3).map(renderExercise)}
                     </ul>
                   )}
@@ -103,15 +114,15 @@ export default function TrainingCalendar({
                             expanded ? current.filter((day) => day !== id) : [...current, id],
                           );
                           if (expanded) {
-                            setSelectedExercise((current) => current?.startsWith(`${id}-`) ? null : current);
+                            setSelectedExercise((current) => (current?.startsWith(`${id}-`) ? null : current));
                           }
                         }}
-                        className="mt-2 text-left text-[11px] font-medium text-emerald-300 underline underline-offset-2 hover:text-emerald-200"
+                        className="mt-2 text-left text-[11px] font-semibold text-[#2A7B6F] underline underline-offset-2 hover:text-[#23675D]"
                       >
                         {expanded ? 'Thu gọn' : `Xem thêm ${remainingExercises.length} bài tập`}
                       </button>
                       {expanded && (
-                        <ul id={`${id}-more-exercises`} className="mt-2 space-y-1.5 border-t border-zinc-800 pt-2">
+                        <ul id={`${id}-more-exercises`} className="mt-2 space-y-1.5 border-t border-[#E6E1D6] pt-2">
                           {remainingExercises.map(renderExercise)}
                         </ul>
                       )}
@@ -120,8 +131,8 @@ export default function TrainingCalendar({
                 </>
               ) : (
                 <div className="mt-2">
-                  <h3 className="text-sm font-medium text-zinc-200">Nghỉ / phục hồi</h3>
-                  <p className="mt-1 text-[11px] leading-5 text-zinc-500">Đi bộ nhẹ hoặc nghỉ tùy cảm nhận.</p>
+                  <h3 className="text-sm font-semibold text-slate-700">Nghỉ / phục hồi</h3>
+                  <p className="mt-1 text-[11px] leading-5 text-slate-500">Đi bộ nhẹ hoặc nghỉ tùy cảm nhận.</p>
                 </div>
               )}
             </li>

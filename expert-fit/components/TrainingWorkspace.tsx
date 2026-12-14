@@ -78,66 +78,93 @@ export default function TrainingWorkspace() {
   }, []);
 
   if (loading) {
-    return <p role="status" className="p-8 text-center text-zinc-400">Đang tải lịch tập…</p>;
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center bg-[#F6F4EF] p-8 text-slate-600">
+        <p role="status">Đang tải lịch tập…</p>
+      </div>
+    );
   }
 
   if (error || !plan) {
     return (
-      <main className="mx-auto min-h-[60vh] w-full max-w-5xl px-4 py-10 text-zinc-100 sm:px-8">
-        <h1 className="text-2xl font-semibold">Lịch tập</h1>
-        {error ? (
-          <p role="alert" className="mt-4 rounded-xl border border-red-900 bg-red-950/60 p-4 text-sm text-red-200">{error}</p>
-        ) : (
-          <section className="mt-5 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
-            <h2 className="text-lg font-medium">{stale ? 'Phác đồ đã lưu không tương thích' : 'Bạn chưa có kế hoạch tập luyện'}</h2>
-            <p className="mt-2 text-sm text-zinc-400">
-              {stale ? 'Tạo lại kế hoạch để xem lịch tập và bài tập chi tiết.' : 'Tạo kế hoạch cá nhân để xếp lịch theo trình độ và số buổi tập của bạn.'}
+      <div className="min-h-screen w-full bg-[#F6F4EF] text-slate-800">
+        <main className="mx-auto min-h-[60vh] w-full max-w-5xl px-4 py-10 sm:px-8">
+          <h1 className="text-2xl font-bold text-slate-800">Lịch tập</h1>
+          {error ? (
+            <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+              {error}
             </p>
-            <Link href="/onboarding?returnTo=training" className="mt-5 inline-flex rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950">
-              Tạo kế hoạch tập
-            </Link>
-          </section>
-        )}
-      </main>
+          ) : (
+            <section className="mt-5 rounded-2xl border border-[#E6E1D6] bg-white p-6 shadow-[0_2px_14px_rgba(30,41,59,0.04)]">
+              <h2 className="text-lg font-bold text-slate-800">
+                {stale ? 'Phác đồ đã lưu không tương thích' : 'Bạn chưa có kế hoạch tập luyện'}
+              </h2>
+              <p className="mt-2 text-sm text-slate-600">
+                {stale
+                  ? 'Tạo lại kế hoạch để xem lịch tập và bài tập chi tiết.'
+                  : 'Tạo kế hoạch cá nhân để xếp lịch theo trình độ và số buổi tập của bạn.'}
+              </p>
+              <Link
+                href="/onboarding?returnTo=training"
+                className="mt-5 inline-flex rounded-xl bg-[#2A7B6F] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#23675D]"
+              >
+                Tạo kế hoạch tập
+              </Link>
+            </section>
+          )}
+        </main>
+      </div>
     );
   }
 
   const experienceLabels = { beginner: 'Mới bắt đầu', intermediate: 'Đã có nền tảng', advanced: 'Nâng cao' } as const;
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-6xl px-4 py-8 text-zinc-100 sm:px-8">
-      <header className="mb-5">
-        <p className="text-sm font-semibold tracking-wide text-emerald-300">KẾ HOẠCH THEO TRÌNH ĐỘ</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Lịch tập của bạn</h1>
-        <p className="mt-2 text-sm text-zinc-400">
-          {experienceLabels[plan.inputs.experience]} · {plan.training.splitName} · {plan.inputs.sessionsPerWeek} buổi mỗi tuần
-        </p>
-      </header>
+    <div className="min-h-screen w-full bg-[#F6F4EF] text-slate-800">
+      <main className="mx-auto min-h-screen w-full max-w-6xl px-4 py-8 sm:px-8">
+        <header className="mb-5">
+          <p className="text-sm font-bold tracking-wide text-[#2A7B6F]">KẾ HOẠCH THEO TRÌNH ĐỘ</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-800">Lịch tập của bạn</h1>
+          <p className="mt-2 text-sm text-slate-600">
+            {experienceLabels[plan.inputs.experience]} · {plan.training.splitName} · {plan.inputs.sessionsPerWeek} buổi mỗi tuần
+          </p>
+        </header>
 
-      {schemaNotice && (
-        <p role="status" className="mb-5 rounded-xl border border-yellow-700 bg-yellow-950/50 px-4 py-3 text-sm text-yellow-100">
-          {schemaNotice}
-        </p>
-      )}
-      {stale && (
-        <p role="alert" className="mb-5 rounded-xl border border-yellow-700 bg-yellow-950/50 px-4 py-3 text-sm text-yellow-100">
-          Phác đồ đã lưu thuộc phiên bản cũ hoặc không đọc được. Hãy tạo lại để dùng công thức mới nhất.
-        </p>
-      )}
-      {plan.warnings.length > 0 && (
-        <div role="alert" className="mb-5 space-y-1 rounded-xl border border-yellow-700 bg-yellow-950/50 px-4 py-3 text-sm text-yellow-100">
-          {plan.warnings.map((warning, index) => <p key={`${index}-${warning}`}>{warning}</p>)}
-        </div>
-      )}
+        {schemaNotice && (
+          <p role="status" className="mb-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {schemaNotice}
+          </p>
+        )}
+        {stale && (
+          <p role="alert" className="mb-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Phác đồ đã lưu thuộc phiên bản cũ hoặc không đọc được. Hãy tạo lại để dùng công thức mới nhất.
+          </p>
+        )}
+        {plan.warnings.length > 0 && (
+          <div
+            role="alert"
+            className="mb-5 space-y-1 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          >
+            {plan.warnings.map((warning, index) => (
+              <p key={`${index}-${warning}`}>{warning}</p>
+            ))}
+          </div>
+        )}
 
-      <TrainingCalendar training={plan.training} selectedDays={selectedDays} />
-      <section className="mb-8 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 text-sm text-zinc-300">
-        <p>Chọn ngày tập có đủ thời gian nghỉ và hồi phục. Lịch được chia theo số buổi và trình độ; hãy điều chỉnh nếu cơ thể chưa phục hồi.</p>
-        <Link href="/onboarding?returnTo=training" className="mt-3 inline-block text-emerald-300 underline underline-offset-2">
-          Làm lại kế hoạch tập
-        </Link>
-      </section>
-      <ExerciseLibrary training={plan.training} />
-    </main>
+        <TrainingCalendar training={plan.training} selectedDays={selectedDays} />
+        <section className="mb-8 rounded-2xl border border-[#E6E1D6] bg-white p-4 text-sm text-slate-600 shadow-[0_2px_14px_rgba(30,41,59,0.04)]">
+          <p>
+            Chọn ngày tập có đủ thời gian nghỉ và hồi phục. Lịch được chia theo số buổi và trình độ; hãy điều chỉnh nếu cơ thể chưa phục hồi.
+          </p>
+          <Link
+            href="/onboarding?returnTo=training"
+            className="mt-3 inline-block font-semibold text-[#2A7B6F] underline underline-offset-2 hover:text-[#23675D]"
+          >
+            Làm lại kế hoạch tập
+          </Link>
+        </section>
+        <ExerciseLibrary training={plan.training} />
+      </main>
+    </div>
   );
 }

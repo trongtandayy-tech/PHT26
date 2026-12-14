@@ -160,203 +160,238 @@ export default function NutritionTracker() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-8 text-zinc-100 sm:px-8">
-      <header className="mb-6">
-        <p className="text-sm font-semibold tracking-wide text-emerald-300">DINH DƯỠNG · NHẬT KÝ CỦA BẠN</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Theo dõi món ăn và năng lượng</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-          Chọn món trong danh mục, nhập khối lượng ăn được để ước tính calo và các chất đa lượng trong ngày.
-          Đây là tham khảo, không thay thế tư vấn dinh dưỡng cá nhân.
-        </p>
-        <Link href="/dashboard" className="mt-3 inline-block text-sm text-emerald-300 underline underline-offset-2">
-          Quay lại trang tổng quan
-        </Link>
-      </header>
+    <div className="min-h-screen w-full bg-[#F6F4EF] text-slate-800">
+      <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-8 sm:px-8">
+        <header className="mb-6">
+          <p className="text-sm font-bold tracking-wide text-[#C86D51]">DINH DƯỠNG · NHẬT KÝ CỦA BẠN</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-800">Theo dõi món ăn và năng lượng</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
+            Chọn món trong danh mục, nhập khối lượng ăn được để ước tính calo và các chất đa lượng trong ngày.
+            Đây là tham khảo, không thay thế tư vấn dinh dưỡng cá nhân.
+          </p>
+          <Link
+            href="/dashboard"
+            className="mt-3 inline-block text-sm font-semibold text-[#2A7B6F] underline underline-offset-2 hover:text-[#23675D]"
+          >
+            Quay lại trang tổng quan
+          </Link>
+        </header>
 
-      {error && <p role="alert" className="mb-5 rounded-xl border border-red-900 bg-red-950/60 px-4 py-3 text-sm text-red-200">{error}</p>}
+        {error && (
+          <p role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            {error}
+          </p>
+        )}
 
-      <section className="mb-5 rounded-2xl border border-zinc-800 bg-zinc-900/65 p-5" aria-labelledby="daily-totals-title">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="daily-totals-title" className="text-lg font-semibold">Tổng trong ngày</h2>
-            <p className="text-xs text-zinc-500">Chỉ tính các món đã ghi vào nhật ký.</p>
-          </div>
-          <label className="text-sm text-zinc-300">
-            Ngày
-            <input
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              className="ml-2 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-zinc-100"
-            />
-          </label>
-        </div>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            ['Năng lượng', `${totals.kcal.toFixed(1)} kcal`],
-            ['Protein', `${totals.protein.toFixed(1)} g`],
-            ['Carbohydrate', `${totals.carbs.toFixed(1)} g`],
-            ['Chất béo', `${totals.fat.toFixed(1)} g`],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3">
-              <dt className="text-xs text-zinc-500">{label}</dt>
-              <dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd>
+        <section
+          className="mb-5 rounded-2xl border border-[#E6E1D6] bg-white p-5 shadow-[0_2px_14px_rgba(30,41,59,0.04)]"
+          aria-labelledby="daily-totals-title"
+        >
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="daily-totals-title" className="text-lg font-bold text-slate-800">Tổng trong ngày</h2>
+              <p className="text-xs text-slate-500">Chỉ tính các món đã ghi vào nhật ký.</p>
             </div>
-          ))}
-        </dl>
-      </section>
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <section className="rounded-2xl border border-zinc-800 bg-zinc-900/65 p-5" aria-labelledby="add-meal-title">
-          <h2 id="add-meal-title" className="mb-4 text-lg font-semibold">Ghi món ăn</h2>
-          <form onSubmit={addEntry} className="space-y-4">
-            <label className="block text-sm text-zinc-300">
-              Món ăn
-              <select
-                value={foodId}
-                onChange={(event) => {
-                  const nextFood = getFoodById(event.target.value);
-                  setFoodId(event.target.value);
-                  if (nextFood) setPortionG(String(nextFood.defaultPortionG));
-                }}
-                className="mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-zinc-100"
-              >
-                <optgroup label="Thực phẩm tham khảo">
-                  {FOOD_CATALOG.filter((item) => !item.isRecipe).map((item) => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
-                  ))}
-                </optgroup>
-                <optgroup label="Gợi ý món phối mẫu">
-                  {MEAL_SUGGESTIONS.map((item) => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
-                  ))}
-                </optgroup>
-              </select>
+            <label className="text-sm font-medium text-slate-700">
+              Ngày
+              <input
+                type="date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                className="ml-2 rounded-xl border border-[#D8D1C3] bg-[#FAF8F4] px-3 py-2 text-slate-800 focus:border-[#2A7B6F] focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2A7B6F]/30"
+              />
             </label>
+          </div>
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              ['Năng lượng', `${totals.kcal.toFixed(1)} kcal`],
+              ['Protein', `${totals.protein.toFixed(1)} g`],
+              ['Carbohydrate', `${totals.carbs.toFixed(1)} g`],
+              ['Chất béo', `${totals.fat.toFixed(1)} g`],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-[#ECE7DD] bg-[#FAF8F4] p-3">
+                <dt className="text-xs font-medium text-slate-500">{label}</dt>
+                <dd className="mt-1 text-lg font-bold tabular-nums text-slate-800">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
 
-            {food && <p className="text-xs leading-5 text-zinc-500">{food.description}</p>}
-
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block text-sm text-zinc-300">
-                Khối lượng (g)
-                <input
-                  type="number"
-                  min="1"
-                  max="2000"
-                  step="1"
-                  required
-                  value={portionG}
-                  onChange={(event) => setPortionG(event.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-zinc-100"
-                />
-              </label>
-              <label className="block text-sm text-zinc-300">
-                Bữa ăn
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <section
+            className="rounded-2xl border border-[#E6E1D6] bg-white p-5 shadow-[0_2px_14px_rgba(30,41,59,0.04)]"
+            aria-labelledby="add-meal-title"
+          >
+            <h2 id="add-meal-title" className="mb-4 text-lg font-bold text-slate-800">Ghi món ăn</h2>
+            <form onSubmit={addEntry} className="space-y-4">
+              <label className="block text-sm font-medium text-slate-700">
+                Món ăn
                 <select
-                  value={mealType}
-                  onChange={(event) => setMealType(event.target.value as MealType)}
-                  className="mt-1.5 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-zinc-100"
+                  value={foodId}
+                  onChange={(event) => {
+                    const nextFood = getFoodById(event.target.value);
+                    setFoodId(event.target.value);
+                    if (nextFood) setPortionG(String(nextFood.defaultPortionG));
+                  }}
+                  className="mt-1.5 w-full rounded-xl border border-[#D8D1C3] bg-[#FAF8F4] px-3 py-2.5 text-slate-800 focus:border-[#2A7B6F] focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2A7B6F]/30"
                 >
-                  {Object.entries(MEAL_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  <optgroup label="Thực phẩm tham khảo">
+                    {FOOD_CATALOG.filter((item) => !item.isRecipe).map((item) => (
+                      <option key={item.id} value={item.id}>{item.name}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Gợi ý món phối mẫu">
+                    {MEAL_SUGGESTIONS.map((item) => (
+                      <option key={item.id} value={item.id}>{item.name}</option>
+                    ))}
+                  </optgroup>
                 </select>
               </label>
-            </div>
 
-            {estimate && (
-              <p className="rounded-lg border border-emerald-900/70 bg-emerald-950/35 px-3 py-2 text-sm text-emerald-100" aria-live="polite">
-                Ước tính: {estimate.kcal} kcal · protein {estimate.proteinG} g · carb {estimate.carbsG} g · béo {estimate.fatG} g
+              {food && <p className="text-xs leading-5 text-slate-500">{food.description}</p>}
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block text-sm font-medium text-slate-700">
+                  Khối lượng (g)
+                  <input
+                    type="number"
+                    min="1"
+                    max="2000"
+                    step="1"
+                    required
+                    value={portionG}
+                    onChange={(event) => setPortionG(event.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-[#D8D1C3] bg-[#FAF8F4] px-3 py-2.5 text-slate-800 focus:border-[#2A7B6F] focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2A7B6F]/30"
+                  />
+                </label>
+                <label className="block text-sm font-medium text-slate-700">
+                  Bữa ăn
+                  <select
+                    value={mealType}
+                    onChange={(event) => setMealType(event.target.value as MealType)}
+                    className="mt-1.5 w-full rounded-xl border border-[#D8D1C3] bg-[#FAF8F4] px-3 py-2.5 text-slate-800 focus:border-[#2A7B6F] focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2A7B6F]/30"
+                  >
+                    {Object.entries(MEAL_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {estimate && (
+                <p
+                  className="rounded-xl border border-[#F3D3C7] bg-[#FDF3EE] px-3.5 py-2.5 text-sm font-medium text-[#8F432C]"
+                  aria-live="polite"
+                >
+                  Ước tính: {estimate.kcal} kcal · protein {estimate.proteinG} g · carb {estimate.carbsG} g · béo {estimate.fatG} g
+                </p>
+              )}
+
+              {!consented && (
+                <label className="flex items-start gap-2.5 text-xs leading-5 text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={consentAccepted}
+                    onChange={(event) => setConsentAccepted(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[#2A7B6F]"
+                  />
+                  <span>Đồng ý lưu món ăn, khẩu phần và dinh dưỡng ước tính theo tài khoản để xem lại sau.</span>
+                </label>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  disabled={saving || !estimate || (!consented && !consentAccepted)}
+                  className="flex-1 rounded-xl bg-[#2A7B6F] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#23675D] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+                >
+                  {saving ? 'Đang lưu…' : 'Thêm vào nhật ký'}
+                </button>
+                <button
+                  type="button"
+                  onClick={resetEntryForm}
+                  disabled={saving}
+                  className="rounded-xl border border-[#D8D1C3] bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-[#FAF8F4] disabled:opacity-50"
+                >
+                  Làm mới biểu mẫu
+                </button>
+              </div>
+              <p className="text-xs text-slate-500">Làm mới biểu mẫu không xóa món ăn đã lưu.</p>
+            </form>
+          </section>
+
+          <section
+            className="rounded-2xl border border-[#E6E1D6] bg-white p-5 shadow-[0_2px_14px_rgba(30,41,59,0.04)]"
+            aria-labelledby="meal-log-title"
+          >
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 id="meal-log-title" className="text-lg font-bold text-slate-800">Nhật ký trong ngày</h2>
+                <p className="text-xs text-slate-500">{entries.length} món · {date}</p>
+              </div>
+              {consented && (
+                <button
+                  type="button"
+                  onClick={deleteAll}
+                  className="text-xs font-medium text-rose-600 underline underline-offset-2 hover:text-rose-800"
+                >
+                  Xóa toàn bộ
+                </button>
+              )}
+            </div>
+            {loading ? (
+              <p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải nhật ký…</p>
+            ) : entries.length ? (
+              <ul className="divide-y divide-[#ECE7DD]">
+                {entries.map((entry) => (
+                  <li key={entry.id} className="flex items-start justify-between gap-3 py-3 first:pt-0">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-800">{entry.food_name}</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {MEAL_LABELS[entry.meal_type]} · {entry.portion_g} g · {entry.kcal} kcal
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        P {entry.protein_g} g · C {entry.carbs_g} g · F {entry.fat_g} g
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => deleteEntry(entry.id)}
+                      aria-label={`Xóa ${entry.food_name}`}
+                      className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-500 transition hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      Xóa
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-8 text-center text-sm text-slate-500">
+                {error ? 'Không thể tải dữ liệu.' : 'Chưa có món nào được ghi cho ngày này.'}
               </p>
             )}
+          </section>
+        </div>
 
-            {!consented && (
-              <label className="flex items-start gap-2 text-xs leading-5 text-zinc-400">
-                <input
-                  type="checkbox"
-                  checked={consentAccepted}
-                  onChange={(event) => setConsentAccepted(event.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-emerald-400"
-                />
-                <span>Đồng ý lưu món ăn, khẩu phần và dinh dưỡng ước tính theo tài khoản để xem lại sau.</span>
-              </label>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="submit"
-                disabled={saving || !estimate || (!consented && !consentAccepted)}
-                className="flex-1 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
-              >
-                {saving ? 'Đang lưu…' : 'Thêm vào nhật ký'}
-              </button>
-              <button
-                type="button"
-                onClick={resetEntryForm}
-                disabled={saving}
-                className="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-500 disabled:opacity-50"
-              >
-                Làm mới biểu mẫu
-              </button>
-            </div>
-            <p className="text-xs text-zinc-500">Làm mới biểu mẫu không xóa món ăn đã lưu.</p>
-          </form>
-        </section>
-
-        <section className="rounded-2xl border border-zinc-800 bg-zinc-900/65 p-5" aria-labelledby="meal-log-title">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 id="meal-log-title" className="text-lg font-semibold">Nhật ký trong ngày</h2>
-              <p className="text-xs text-zinc-500">{entries.length} món · {date}</p>
-            </div>
-            {consented && (
-              <button type="button" onClick={deleteAll} className="text-xs text-red-300 underline underline-offset-2">
-                Xóa toàn bộ
-              </button>
-            )}
-          </div>
-          {loading ? (
-            <p role="status" className="py-8 text-center text-sm text-zinc-400">Đang tải nhật ký…</p>
-          ) : entries.length ? (
-            <ul className="divide-y divide-zinc-800">
-              {entries.map((entry) => (
-                <li key={entry.id} className="flex items-start justify-between gap-3 py-3 first:pt-0">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{entry.food_name}</p>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      {MEAL_LABELS[entry.meal_type]} · {entry.portion_g} g · {entry.kcal} kcal
-                    </p>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      P {entry.protein_g} g · C {entry.carbs_g} g · F {entry.fat_g} g
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => deleteEntry(entry.id)}
-                    aria-label={`Xóa ${entry.food_name}`}
-                    className="shrink-0 rounded-md px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-red-300"
-                  >
-                    Xóa
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="py-8 text-center text-sm text-zinc-500">
-              {error ? 'Không thể tải dữ liệu.' : 'Chưa có món nào được ghi cho ngày này.'}
-            </p>
-          )}
-        </section>
-      </div>
-
-      <footer className="mt-6 space-y-2 border-t border-zinc-800 pt-4 text-xs leading-5 text-zinc-500">
-        <p>
-          Dữ liệu thực phẩm tham khảo từ USDA FoodData Central, cơ sở SR Legacy (bản April 2018), tính trên 100 g phần ăn được.
-          Giá trị món thật có thể khác theo giống, cách nấu, nhãn hàng và lượng dầu/sốt; số liệu không phải phân tích thành phần món Việt.
-        </p>
-        <p>
-          Nguồn: <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noreferrer" className="text-emerald-300 underline">USDA FoodData Central</a>.
-          Mã FDC của nguyên liệu được ghi trong danh mục ứng dụng.
-        </p>
-      </footer>
-    </main>
+        <footer className="mt-6 space-y-2 rounded-2xl border border-[#E6E1D6] bg-white p-5 text-xs leading-5 text-slate-500">
+          <p>
+            Dữ liệu thực phẩm tham khảo từ USDA FoodData Central, cơ sở SR Legacy (bản April 2018), tính trên 100 g phần ăn được.
+            Giá trị món thật có thể khác theo giống, cách nấu, nhãn hàng và lượng dầu/sốt; số liệu không phải phân tích thành phần món Việt.
+          </p>
+          <p>
+            Nguồn:{' '}
+            <a
+              href="https://fdc.nal.usda.gov/"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-[#2A7B6F] underline"
+            >
+              USDA FoodData Central
+            </a>
+            . Mã FDC của nguyên liệu được ghi trong danh mục ứng dụng.
+          </p>
+        </footer>
+      </main>
+    </div>
   );
 }
