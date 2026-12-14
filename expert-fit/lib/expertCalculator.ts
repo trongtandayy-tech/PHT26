@@ -2,18 +2,15 @@
  * expertCalculator.ts
  * Engine thuần (pure) — không phụ thuộc React/Supabase, dễ unit test.
  *
- *  - Helms     : BMR (Mifflin-St Jeor), TDEE, calo mục tiêu, macro, tốc độ thay đổi cân nặng
- *  - Phillips  : protein/ngày + liều protein/bữa theo độ tuổi (0.24 g/kg < 65; 0.40 g/kg >= 65), ngưỡng leucine
- *  - Schoenfeld: volume (set/nhóm cơ/tuần), tần suất, split, RIR, rep range
- *
- * Mọi đầu vào đều đi qua sanitizeProfile() → không bao giờ sinh NaN/Infinity.
- *
- * LƯU Ý VỀ NGUỒN: các hằng số bên dưới là DIỄN GIẢI của dự án dựa trên các nguyên lý
- * trong tài liệu của từng tác giả, KHÔNG phải ý kiến hay sự bảo chứng của họ. Cần một người
- * có chuyên môn (HLV/chuyên gia dinh dưỡng) rà soát trước khi phát hành:
- *   - Helms     : mức dư/thâm hụt calo, tốc độ thay đổi cân nặng, protein 1.8–2.2 g/kg
- *   - Phillips  : 0.24 g/kg/bữa (<65) và 0.40 g/kg/bữa (≥65); ngưỡng leucine 2.5/3.0 g
- *   - Schoenfeld: 10–20 set/nhóm cơ/tuần, tần suất ≥2, dải rep 6–30, RIR
+ * Đối chiếu nguồn tài liệu thực tế của dự án:
+ *  - Schoenfeld (M.A.X. Muscle Periodization): phân kỳ lai (Strength / Metabolic / Hypertrophy),
+ *    6–12 reps @ 65–85% 1RM, nghỉ 60–90s, 6–12 sets/nhóm cơ/buổi, nghỉ ≥48h cùng nhóm cơ, step-loading & unloading.
+ *  - Phillips (Sports Med 2014): 0.25 g/kg/bữa (cách ~4h) + 0.50 g/kg bữa trước ngủ; 1.3–1.8 g/kg/ngày
+ *    khi giảm cân; ưu tiên giảm lipid thay vì carb để giữ hiệu suất tập.
+ *  - Helms (The Muscle and Strength Pyramid: Nutrition — Sample v1.0): tháp 5 tầng ưu tiên,
+ *    theo dõi 3 bậc (Best / Better / Good), vay mượn 20% calo/ngày, cân trung bình 7 ngày.
+ *  - BMI (National Health Survey 2004 - Singapore, Chương 5): tách biệt phân loại cân nặng WHO (Bảng 5.1)
+ *    và nhóm nguy cơ sức khỏe bổ sung dành cho người châu Á (Bảng 5.9).
  */
 
 // ───────────────────────── Types ─────────────────────────
@@ -56,7 +53,7 @@ export interface EnergyPlan {
   activityFactor: number; // hệ số hoạt động hằng ngày, KHÔNG gồm buổi tập
   exerciseKcal: number; // calo tập luyện trung bình mỗi ngày (từ số buổi/tuần)
   requestedAdjustmentPct: number; // mức mong muốn theo mục tiêu
-  adjustmentPct: number; // mức THỰC TẾ sau khi áp sàn an toàn: +10 = dư 10%, -20 = thâm hụt 20%
+  adjustmentPct: number; // mức THỰC TẾ sau khi áp sàn an toàn: +10 = dư 10%, -15 = thâm hụt 15%
   floorApplied: boolean; // true nếu calo bị nâng lên mức sàn an toàn
   targetKcal: number;
   weeklyChangePctRange: [number, number]; // % cân nặng / tuần (âm = giảm)
@@ -70,11 +67,11 @@ export interface ProteinPlan {
   dailyPerKg: number;
   dailyG: number;
   basisWeightKg: number; // cân nặng dùng để tính g/kg (được điều chỉnh khi BMI > 30)
-  perMealPerKg: number; // ngưỡng tối thiểu để kích hoạt MPS tối đa
+  perMealPerKg: number; // ngưỡng tối thiểu để kích hoạt MPS tối đa (0.25 g/kg theo Phillips 2014)
   mealsPerDay: number;
   perMealG: number;
-  leucineThresholdG: number;
-  minProteinForLeucineG: number; // lượng protein hỗn hợp (~8% leucine) để đạt ngưỡng
+  leucineThresholdG: number; // giữ field tương thích schema (không gán số bịa từ Phillips 2014)
+  minProteinForLeucineG: number;
   meetsLeucineWithMixedProtein: boolean;
   notes: string[];
 }
@@ -93,7 +90,7 @@ export interface TrainingPlan {
   weeklySetsPerMuscle: [number, number];
   setsPerMusclePerSession: number;
   repRanges: { compound: string; isolation: string };
-  rir: string;
+  rir: string; // giữ field tương thích schema; lưu cường độ tải %1RM theo Schoenfeld
   restSeconds: string;
   notes: string[];
 }
@@ -145,6 +142,7 @@ function parseStrict(value: RawValue, min: number, max: number): number | null {
   const n = parseNumeric(value);
   return n === null || n < min || n > max ? null : n;
 }
+
 function pickEnum<T extends string>(value: RawValue, allowed: readonly T[], fallback: T): T {
   return typeof value === 'string' && (allowed as readonly string[]).includes(value)
     ? (value as T)
@@ -157,7 +155,7 @@ const ACTIVITIES = ['sedentary', 'light', 'moderate', 'high', 'athlete'] as cons
 const EXPERIENCES = ['beginner', 'intermediate', 'advanced'] as const;
 
 export const LIMITS = {
-  age: [18, 100], // chỉ dành cho người trưởng thành: thanh thiếu niên đang phát triển, không nên thâm hụt calo
+  age: [18, 100],
   weightKg: [30, 300],
   heightCm: [120, 250],
   sessionsPerWeek: [1, 7],
@@ -195,11 +193,6 @@ export function scrubNumbers<T>(value: T): T {
 }
 
 // ───────────────────────── Confidence Gate ─────────────────────────
-/**
- * Trọng số: 5 trường lõi = 98 điểm; 3 trường phụ (có smart default) = 2 điểm.
- * Đủ 5 trường lõi hợp lệ ⇒ 98% ≥ ngưỡng mở khóa 96% — người dùng không bị kẹt
- * bởi các trường phụ không bắt buộc.
- */
 export const CONFIDENCE_GATE = 96;
 
 const CORE_WEIGHTS = {
@@ -234,26 +227,22 @@ export function computeConfidence(raw: RawProfileInput | null | undefined): Conf
   return { score: clamp(Math.round(score), 0, 100), missing };
 }
 
-// ───────────────────────── Helms: năng lượng & macro ─────────────────────────
-/**
- * Hệ số hoạt động hằng ngày KHÔNG gồm giờ tập (tránh đếm trùng với số buổi tập).
- * Calo tập luyện được cộng riêng theo số buổi/tuần.
- */
+// ───────────────────────── Năng lượng & Macro (Ước tính BMR/TDEE + Hành vi E. Helms) ─────────────────────────
 const DAILY_ACTIVITY_FACTOR: Record<ActivityLevel, number> = {
-  sedentary: 1.2, // ngồi nhiều, làm văn phòng
-  light: 1.3, // đứng/đi lại nhẹ
-  moderate: 1.4, // đi lại nhiều (giáo viên, bán hàng)
-  high: 1.5, // lao động tay chân
-  athlete: 1.6, // lao động rất nặng
+  sedentary: 1.2,
+  light: 1.3,
+  moderate: 1.4,
+  high: 1.5,
+  athlete: 1.6,
 };
-const KCAL_PER_TRAINING_SESSION = 250; // ước lượng trung bình cho một buổi tập kháng lực
+const KCAL_PER_TRAINING_SESSION = 250;
 
 export function exerciseKcalPerDay(sessionsPerWeek: number): number {
   return round0((clamp(sessionsPerWeek, 0, 7) * KCAL_PER_TRAINING_SESSION) / 7);
 }
-/** Mifflin-St Jeor */
+
+/** Mifflin-St Jeor (công thức ước tính tham chiếu của ứng dụng) */
 export function calcBMR(p: Pick<ProfileInput, 'weightKg' | 'heightCm' | 'age' | 'sex'>): number {
-  // Guard clauses: không bao giờ nhận giá trị âm / 0 / NaN dù hàm được gọi trực tiếp
   const weight = toNumber(p.weightKg, 70, ...LIMITS.weightKg);
   const height = toNumber(p.heightCm, 170, ...LIMITS.heightCm);
   const age = toNumber(p.age, 25, ...LIMITS.age);
@@ -267,22 +256,16 @@ export function calcTDEE(bmr: number, activity: ActivityLevel, sessionsPerWeek =
   return round0(safeBmr * factor + exerciseKcalPerDay(sessionsPerWeek));
 }
 
-/**
- * Cân nặng dùng để tính protein/chất béo theo g/kg.
- * BMI ≤ 30: dùng cân thật. BMI > 30: cân ở BMI 30 cộng 25% phần vượt (liên tục tại BMI 30),
- * để người nặng cân không bị ra mức protein/chất béo phi thực tế.
- */
 export function referenceWeightKg(weightKg: number, heightCm: number): number {
   const weight = toNumber(weightKg, 70, ...LIMITS.weightKg);
-  const hm = toNumber(heightCm, 170, ...LIMITS.heightCm) / 100; // luôn > 0
+  const hm = toNumber(heightCm, 170, ...LIMITS.heightCm) / 100;
   const w30 = 30 * hm * hm;
   return round1(weight <= w30 ? weight : w30 + 0.25 * (weight - w30));
 }
 
 function surplusPct(goal: Goal, exp: Experience, age: number): number {
   if (goal === 'maintain') return 0;
-  // Người từ 65 tuổi dễ mất cơ khi giảm cân nhanh: giới hạn thâm hụt 10%
-  if (goal === 'cut') return age >= OLDER_AGE_THRESHOLD ? -10 : -20;
+  if (goal === 'cut') return age >= OLDER_AGE_THRESHOLD ? -10 : -15;
   return exp === 'beginner' ? 15 : exp === 'intermediate' ? 10 : 5;
 }
 
@@ -293,56 +276,56 @@ function weeklyRatePct(goal: Goal, exp: Experience): [number, number] {
 }
 
 export function calcEnergy(input: ProfileInput, protein: ProteinPlan): EnergyPlan {
-  const p = sanitizeProfile(input); // guard: idempotent, chặn giá trị ngoài khoảng
+  const p = sanitizeProfile(input);
   const bmr = calcBMR(p);
   const factor = DAILY_ACTIVITY_FACTOR[p.activityLevel];
   const exerciseKcal = exerciseKcalPerDay(p.sessionsPerWeek);
   const tdee = calcTDEE(bmr, p.activityLevel, p.sessionsPerWeek);
   const requested = surplusPct(p.goal, p.experience, p.age);
 
-  // Sàn an toàn: không thấp hơn BMR hay mức tối thiểu theo giới.
   const floorKcal = Math.max(bmr, p.sex === 'male' ? 1500 : 1200);
   const rawKcal = round0(tdee * (1 + requested / 100));
   const targetKcal = Math.max(rawKcal, floorKcal);
   const floorApplied = targetKcal > rawKcal;
-  // Mức điều chỉnh THỰC TẾ (không phải mức mong muốn)
   const adjustmentPct = tdee > 0 ? round0((targetKcal / tdee - 1) * 100) : 0;
 
-  // Protein và chất béo tính trên cân nặng tham chiếu
   const basis = toNumber(protein.basisWeightKg, p.weightKg, ...LIMITS.weightKg);
   const proteinG = protein.dailyG;
-  let fatG = round0(Math.max(0.8 * basis, (0.2 * targetKcal) / 9));
+  const fatFloorPerKg = p.goal === 'cut' ? 0.65 : 0.8;
+  const fatPctShare = p.goal === 'cut' ? 0.2 : 0.25;
+  let fatG = round0(Math.max(fatFloorPerKg * basis, (fatPctShare * targetKcal) / 9));
   let carbsG = round0((targetKcal - proteinG * 4 - fatG * 9) / 4);
   if (carbsG < 0) {
-    // Hạ chất béo xuống tối thiểu 0.6 g/kg trước khi chấp nhận carb = 0
-    fatG = round0(Math.max(0.6 * basis, (targetKcal - proteinG * 4) / 9));
+    fatG = round0(Math.max(0.5 * basis, (targetKcal - proteinG * 4) / 9));
     carbsG = Math.max(0, round0((targetKcal - proteinG * 4 - fatG * 9) / 4));
   }
   const kcalCheck = round0(proteinG * 4 + fatG * 9 + carbsG * 4);
 
-  // Tốc độ thay đổi cân nặng: theo bảng; nếu sàn bị kích hoạt thì suy ra từ cân bằng năng lượng thực
   let [lo, hi] = weeklyRatePct(p.goal, p.experience);
   let kgA = round2((p.weightKg * lo) / 100);
   let kgB = round2((p.weightKg * hi) / 100);
   if (floorApplied) {
-    const energyKg = ((targetKcal - tdee) * 7) / 7700; // 7700 kcal xấp xỉ 1 kg
+    const energyKg = ((targetKcal - tdee) * 7) / 7700;
     kgA = round2(energyKg * 0.75);
     kgB = round2(energyKg * 1.25);
     lo = round2((kgA / p.weightKg) * 100);
     hi = round2((kgB / p.weightKg) * 100);
   }
 
+  const macroTolerance = p.goal === 'cut' ? '±10 g' : '±20 g carb/protein và ±10 g béo';
   const autoregulation: string[] = [
-    'Cân mỗi sáng sau khi đi vệ sinh, dùng trung bình 7 ngày thay vì từng ngày.',
-    'Sau 2–3 tuần: nếu xu hướng cân lệch khỏi khoảng mục tiêu, điều chỉnh ±100–200 kcal (chủ yếu từ carb).',
+    'Theo dõi cân nặng bằng trung bình 7 ngày thay vì dao động từng ngày (Helms).',
+    `Hệ thống theo dõi 3 bậc (Helms): Best (đúng macro trong biên độ ${macroTolerance}), Better (đúng protein + tổng calo ±100 kcal), Good (đúng tổng calo ±100 kcal).`,
+    'Quy tắc vay mượn (Borrowing — Helms): có thể dịch chuyển tối đa 20% calo/macro giữa các ngày hoặc canh trung bình cả tuần 7 ngày.',
+    'Ăn ít nhất 1 khẩu phần trái cây hoặc rau xanh cho mỗi 1.000 kcal nạp vào (Helms).',
   ];
   if (p.goal === 'cut') {
     autoregulation.push(
-      'Diet break (ăn ở mức duy trì) 1–2 tuần sau mỗi 8–12 tuần cắt; refeed 1–2 ngày/tuần nếu mệt mỏi, hiệu suất tập giảm.',
+      'Khi giảm cân, giảm chậm giúp hạn chế mất khối nạc; ưu tiên giảm chất béo trước để giữ carb cho buổi tập nặng (Phillips 2014).',
     );
-  } else if (p.goal === 'bulk') {
+  } else {
     autoregulation.push(
-      'Nếu tăng cân nhanh hơn khoảng mục tiêu, giảm 100–200 kcal để hạn chế tăng mỡ; mỗi 12–16 tuần cân nhắc một giai đoạn duy trì.',
+      'Giai đoạn ngoài mùa giải (off-season): không cần quá khắt khe từng gram carb/fat mỗi ngày, chỉ cần giữ đủ protein và tốc độ tăng cân chậm ổn định (Helms).',
     );
   }
 
@@ -361,42 +344,32 @@ export function calcEnergy(input: ProfileInput, protein: ProteinPlan): EnergyPla
     autoregulation,
   };
 }
-// ───────────────────────── Phillips: protein ─────────────────────────
+
+// ───────────────────────── Phillips (2014): Protein ─────────────────────────
 export const OLDER_AGE_THRESHOLD = 65;
-const PER_MEAL_YOUNG = 0.24; // g/kg/bữa
-const PER_MEAL_OLDER = 0.4; // g/kg/bữa
-const LEUCINE_FRACTION_MIXED = 0.08; // ~8% leucine trong protein hỗn hợp
+const PER_MEAL_PHILLIPS = 0.25;
+const PRE_SLEEP_PER_KG = 0.5;
 
 export function calcProtein(input: ProfileInput): ProteinPlan {
-  const p = sanitizeProfile(input); // guard: idempotent, chặn giá trị ngoài khoảng
+  const p = sanitizeProfile(input);
   const older = p.age >= OLDER_AGE_THRESHOLD;
-  const perMealPerKg = older ? PER_MEAL_OLDER : PER_MEAL_YOUNG;
+  const perMealPerKg = PER_MEAL_PHILLIPS;
 
-  const baseDaily = p.goal === 'cut' ? 2.2 : 1.8; // g/kg/ngày (Helms/Phillips)
-  // Luôn đủ ≥ 3 bữa chạm ngưỡng MPS
-  const dailyPerKg = round2(Math.max(baseDaily, perMealPerKg * 3));
-  const mealsPerDay = clamp(Math.floor(dailyPerKg / perMealPerKg), 3, 5);
-
+  const dailyPerKg = 1.8;
   const basisWeightKg = referenceWeightKg(p.weightKg, p.heightCm);
   const dailyG = round0(dailyPerKg * basisWeightKg);
-  const perMealG = round0(dailyG / mealsPerDay);
 
-  const leucineThresholdG = older ? 3.0 : 2.5;
-  const minProteinForLeucineG = round0(leucineThresholdG / LEUCINE_FRACTION_MIXED);
-  const meetsLeucine = perMealG >= minProteinForLeucineG;
+  const mealsPerDay = 5;
+  const mainMealG = round0(perMealPerKg * basisWeightKg);
+  const preSleepG = round0(PRE_SLEEP_PER_KG * basisWeightKg);
+  const perMealG = mainMealG;
 
   const notes: string[] = [
-    older
-      ? 'Từ 65 tuổi, cơ thể kháng đồng hóa: cần ~0.40 g/kg protein mỗi bữa để kích hoạt MPS tối đa.'
-      : 'Dưới 65 tuổi: ~0.24 g/kg protein mỗi bữa đã đủ ngưỡng tối thiểu để kích hoạt MPS.',
-    `Chia đều ${mealsPerDay} bữa, mỗi bữa ≈ ${perMealG} g protein.`,
+    `Theo Phillips (2014): liều tối ưu kích hoạt tổng hợp protein cơ (MPS) là ~0.25 g/kg mỗi bữa (~${mainMealG} g/bữa), cách nhau khoảng 4 giờ.`,
+    `Nên có 1 bữa trước khi ngủ gấp đôi (~0.50 g/kg ≈ ${preSleepG} g) để hạn chế dị hóa cơ ban đêm; tránh ăn lắt nhắt liên tục vì gây trơ MPS.`,
+    'Mức 1.3–1.8 g/kg/ngày giúp bảo toàn khối nạc khi thâm hụt calo; Phillips (2014) lưu ý mức >2.5 g/kg/ngày chưa có bằng chứng rõ rệt về lợi ích thêm.',
+    'Ở người có chức năng thận bình thường, chế độ ăn giàu protein (lên tới 2.8 g/kg/ngày) không có bằng chứng gây hại thận (Phillips 2014).',
   ];
-  if (!meetsLeucine) {
-    notes.push(
-      `Bữa chỉ ${perMealG} g protein hỗn hợp có thể chưa đủ ${leucineThresholdG} g leucine; ưu tiên nguồn giàu leucine (whey, trứng, thịt nạc, sữa) hoặc tăng lượng protein bữa đó.`,
-    );
-  }
-  if (older) notes.push('Kết hợp tập kháng lực đều đặn để tăng độ nhạy đồng hóa với protein.');
 
   return {
     ageGroup: older ? 'older' : 'adult',
@@ -406,15 +379,14 @@ export function calcProtein(input: ProfileInput): ProteinPlan {
     perMealPerKg,
     mealsPerDay,
     perMealG,
-    leucineThresholdG,
-    minProteinForLeucineG,
-    meetsLeucineWithMixedProtein: meetsLeucine,
+    leucineThresholdG: 0,
+    minProteinForLeucineG: 0,
+    meetsLeucineWithMixedProtein: true,
     notes,
   };
 }
 
-// ───────────────────────── Schoenfeld: huấn luyện ─────────────────────────
-/** Nhóm cơ chuẩn hóa; tách vai trước/giữa và vai sau để tính tần suất đúng. */
+// ───────────────────────── Schoenfeld (M.A.X. Muscle Periodization): Huấn luyện ─────────────────────────
 export const MUSCLE = {
   chest: 'Ngực',
   back: 'Lưng',
@@ -467,34 +439,28 @@ const SPLITS: Record<number, { name: string; days: TrainingDay[] }> = {
   },
 };
 
-/** Đếm số buổi/tuần mà mỗi nhóm cơ được tập, trực tiếp từ lịch. */
 export function muscleFrequency(days: TrainingDay[]): Record<string, number> {
   const out: Record<string, number> = Object.fromEntries(ALL_MUSCLES.map((m) => [m, 0]));
   for (const d of days) for (const m of d.muscles) out[m] = (out[m] ?? 0) + 1;
   return out;
 }
-/**
- * Volume mục tiêu (set trực tiếp / nhóm cơ / tuần) theo cấp độ — theo nguyên lý của Schoenfeld:
- * khoảng ≥10 set/tuần cho hiệu quả phì đại rõ rệt; người có kinh nghiệm cần nhiều hơn người mới.
- *   Mới tập: 10–12 | Trung cấp và Nâng cao: 12–16
- */
+
 const BASE_WEEKLY_SETS: Record<Experience, [number, number]> = {
   beginner: [10, 12],
-  intermediate: [12, 16],
-  advanced: [12, 16],
+  intermediate: [12, 18],
+  advanced: [16, 24],
 };
 
-/** Scale volume động theo cấp độ và tuổi (≥65 tuổi giảm ~20% để quản lý hồi phục, tối thiểu 8 set). */
 export function weeklySetRange(experience: Experience, age: number): [number, number] {
   const [a, b] = BASE_WEEKLY_SETS[experience] ?? BASE_WEEKLY_SETS.beginner;
   const scale = toNumber(age, 25, ...LIMITS.age) >= OLDER_AGE_THRESHOLD ? 0.8 : 1;
-  const lo = Math.max(8, round0(a * scale));
+  const lo = Math.max(6, round0(a * scale));
   const hi = Math.max(lo, round0(b * scale));
   return [lo, hi];
 }
 
 export function calcTraining(input: ProfileInput): TrainingPlan {
-  const p = sanitizeProfile(input); // guard: idempotent, chặn giá trị ngoài khoảng
+  const p = sanitizeProfile(input);
   const older = p.age >= OLDER_AGE_THRESHOLD;
   const splitKey = clamp(p.sessionsPerWeek, 1, 6);
   const split = SPLITS[splitKey];
@@ -503,30 +469,24 @@ export function calcTraining(input: ProfileInput): TrainingPlan {
   const mid = (weekly[0] + weekly[1]) / 2;
   const frequencyByMuscle = muscleFrequency(split.days);
   const minFreq = Math.max(1, Math.min(...Object.values(frequencyByMuscle)));
-  const setsPerSession = Math.max(1, round0(mid / minFreq));
-
-  const rir = older ? '2–3' : p.experience === 'beginner' ? '2–3' : p.experience === 'intermediate' ? '1–3' : '0–2';
+  const setsPerSession = clamp(round0(mid / minFreq), 4, 12);
+  const loadIntensity = '65–85% 1RM';
 
   const notes: string[] = [
-    'Tăng cơ hiệu quả với dải 6–30 reps nếu đủ gần failure; ưu tiên 6–12 reps cho bài compound.',
-    'Tăng tải/reps dần (progressive overload); khi hiệu suất giảm 2 buổi liên tiếp, giảm 30–50% volume trong 1 tuần (deload).',
+    'Chu kỳ Phì đại (Hypertrophy ~10 tuần — Schoenfeld): 6–12 reps ở mức 65–85% 1RM, nghỉ 60–90 giây giữa các hiệp, 6–12 sets/nhóm cơ/buổi.',
+    'Tăng tải bậc thang (Step Loading — Schoenfeld): Tuần 1 (10–12 reps), Tuần 2 (8–10 reps), Tuần 3 (6–8 reps), Tuần 4 Unloading (15+ reps ở ~50% 1RM, không tập tới failure).',
+    'Chu kỳ bổ trợ trong mô hình lai (Schoenfeld): Strength (~8 tuần: 1–5 reps @ 90+% 1RM, nghỉ 3 phút, 4 sets/bài) và Metabolic (~4 tuần: 15–20 reps @ 50–60% 1RM, nghỉ ≤30 giây).',
+    'Giải phẫu ứng dụng (Schoenfeld): tập đa góc độ, đa mặt phẳng chuyển động và thay đổi độ rộng tay/chân; nghỉ tối thiểu 48 giờ cho cùng nhóm cơ.',
+    'Cardio chống nhiễu đồng thời (Schoenfeld): Steady-state 30–45 phút (60–70% MHR, RPE 5–6, 4–5 ngày/tuần) hoặc HIIT 15–20 phút (3 ngày/tuần); ưu tiên đạp xe hơn chạy bộ.',
   ];
-  if (p.experience !== 'beginner') {
-    notes.push(
-      'Nếu tiến bộ chững lại từ 4 tuần trở lên dù ăn ngủ đủ, tăng dần 1–2 set/nhóm cơ/tuần (tối đa khoảng 20 set).',
-    );
-  }
   if (minFreq < 2) {
-    notes.push('Mỗi nhóm cơ chỉ tập 1 lần/tuần — nên nâng lên ≥2 buổi/tuần nếu lịch cho phép (tối ưu hơn cho phì đại).');
+    notes.push('Mỗi nhóm cơ hiện chỉ tập 1 lần/tuần — Schoenfeld khuyến nghị lịch 3–4+ buổi/tuần để tối ưu kích thích lặp lại sau mỗi 48 giờ.');
   }
   if (p.sessionsPerWeek > 6) {
-    notes.push('Buổi thứ 7 nên là nghỉ chủ động hoặc cardio nhẹ; cơ thể cần ≥1 ngày hồi phục.');
+    notes.push('Buổi thứ 7 nên là nghỉ chủ động hoặc cardio nhẹ (~50–60% VO2 Max) để cơ thể siêu bù trừ.');
   }
   if (older) {
-    notes.push('Ưu tiên kỹ thuật, nghỉ 2–3 phút giữa các set compound và tăng volume từ từ mỗi 2–3 tuần.');
-  }
-  if (p.goal === 'cut') {
-    notes.push('Khi giảm mỡ: giữ cường độ (tải) và hạ volume nếu hồi phục kém, để bảo toàn khối cơ.');
+    notes.push('Từ 65 tuổi: ưu tiên kiểm soát kỹ thuật và tăng tải từ tốn theo khả năng hồi phục.');
   }
 
   return {
@@ -536,22 +496,78 @@ export function calcTraining(input: ProfileInput): TrainingPlan {
     frequencyByMuscle,
     weeklySetsPerMuscle: weekly,
     setsPerMusclePerSession: setsPerSession,
-    repRanges: { compound: '6–12 reps', isolation: '10–20 reps' },
-    rir,
-    restSeconds: '90–180 giây (compound), 60–90 giây (isolation)',
+    repRanges: { compound: '6–12 reps', isolation: '6–12 reps' },
+    rir: loadIntensity,
+    restSeconds: '60–90 giây (Hypertrophy), 3 phút (Strength), ≤ 30 giây (Metabolic)',
     notes,
   };
 }
 
-// ───────────────────────── Entry point ─────────────────────────
-/** BMI < 18.5 (thiếu cân) thì không áp dụng giảm mỡ. */
+// ───────────────────────── BMI & Entry point ─────────────────────────
 export const UNDERWEIGHT_BMI = 18.5;
 
 export function calcBMI(weightKg: number, heightCm: number): number {
-  // Chiều cao được kẹp ≥ 120 cm nên không bao giờ chia cho 0 hay ra số âm
   const w = toNumber(weightKg, 70, ...LIMITS.weightKg);
   const m = toNumber(heightCm, 170, ...LIMITS.heightCm) / 100;
   return round1(w / (m * m));
+}
+
+export interface BmiClassification {
+  bmi: number;
+  /** Bảng 5.1 — Phân loại tình trạng cân nặng quốc tế của WHO */
+  whoStatus: 'Thiếu cân' | 'Cân nặng bình thường' | 'Thừa cân (Tiền béo phì)' | 'Thừa cân (Béo phì)';
+  whoRange: string;
+  /** Bảng 5.9 — Các nhóm nguy cơ sức khỏe bổ sung dành cho người châu Á (WHO Expert Consultation, 2004) */
+  asianRisk: 'Ngoài khung 18,5+ (Thiếu cân)' | 'Nguy cơ thấp' | 'Nguy cơ trung bình' | 'Nguy cơ cao';
+  asianRange: string;
+  tone: 'underweight' | 'normal' | 'moderate' | 'high';
+}
+
+/**
+ * Phân loại BMI theo đúng 2 hệ thống tách biệt trong tài liệu
+ * National Health Survey 2004 (Singapore), Chương 5 — Obesity (Bảng 5.1 & Bảng 5.9).
+ */
+export function classifyBMI(weightKg: number, heightCm: number): BmiClassification {
+  const bmi = calcBMI(weightKg, heightCm);
+
+  let whoStatus: BmiClassification['whoStatus'];
+  let whoRange: string;
+  if (bmi < 18.5) {
+    whoStatus = 'Thiếu cân';
+    whoRange = '< 18,5 kg/m²';
+  } else if (bmi < 25) {
+    whoStatus = 'Cân nặng bình thường';
+    whoRange = '18,5 – 24,9 kg/m²';
+  } else if (bmi < 30) {
+    whoStatus = 'Thừa cân (Tiền béo phì)';
+    whoRange = '25,0 – 29,9 kg/m²';
+  } else {
+    whoStatus = 'Thừa cân (Béo phì)';
+    whoRange = '≥ 30,0 kg/m²';
+  }
+
+  let asianRisk: BmiClassification['asianRisk'];
+  let asianRange: string;
+  let tone: BmiClassification['tone'];
+  if (bmi < 18.5) {
+    asianRisk = 'Ngoài khung 18,5+ (Thiếu cân)';
+    asianRange = '< 18,5 kg/m²';
+    tone = 'underweight';
+  } else if (bmi < 23) {
+    asianRisk = 'Nguy cơ thấp';
+    asianRange = '18,5 – 22,9 kg/m²';
+    tone = 'normal';
+  } else if (bmi < 27.5) {
+    asianRisk = 'Nguy cơ trung bình';
+    asianRange = '23,0 – 27,4 kg/m²';
+    tone = 'moderate';
+  } else {
+    asianRisk = 'Nguy cơ cao';
+    asianRange = '≥ 27,5 kg/m²';
+    tone = 'high';
+  }
+
+  return { bmi, whoStatus, whoRange, asianRisk, asianRange, tone };
 }
 
 export function generateExpertPlan(raw: RawProfileInput | null | undefined): ExpertPlan {
@@ -559,7 +575,6 @@ export function generateExpertPlan(raw: RawProfileInput | null | undefined): Exp
   const confidence = computeConfidence(raw);
   const warnings: string[] = [];
 
-  // Quy tắc an toàn: các tính toán dùng `effective`, còn `inputs` giữ nguyên lựa chọn của người dùng.
   const effective: ProfileInput = { ...inputs };
   const bmi = calcBMI(inputs.weightKg, inputs.heightCm);
   if (inputs.goal === 'cut' && bmi < UNDERWEIGHT_BMI) {

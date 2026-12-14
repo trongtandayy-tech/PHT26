@@ -29,20 +29,19 @@ describe('ExerciseLibrary — giao diện', () => {
   it('mỗi bài hiển thị tên, tag nhóm cơ có màu, Set, Reps, Nghỉ, ghi chú kỹ thuật', () => {
     const out = html({ training: training(4) });
     expect(out).toContain('Bench press (tạ đòn)');
-    expect(out).toContain('bg-rose-500/15'); // tag màu Ngực
-    expect(out).toContain('bg-sky-500/15'); // tag màu Lưng
+    expect(out).toContain('bg-rose-50'); // tag màu Ngực
+    expect(out).toContain('bg-sky-50'); // tag màu Lưng
     for (const label of ['>Set<', '>Reps<', '>Nghỉ<']) expect(out).toContain(label);
     expect(out).toContain('Ép bả vai về sau và xuống');
     expect(out).toContain('120–180 giây');
   });
 
-  it('tông vàng chủ đạo yellow-400 (#FACC15) cho điểm nhấn', () => {
+it('tông xanh sage chủ đạo (#2A7B6F) cho điểm nhấn', () => {
     const out = html({ training: training(4) });
-    expect(out).toContain('border-t-yellow-400');
-    expect(out).toContain('text-yellow-400');
+    expect(out).toContain('border-t-[#2A7B6F]');
+    expect(out).toContain('text-[#2A7B6F]');
     expect(out).not.toContain('amber');
   });
-
   it('chưa gắn URL ⇒ khung giữ chỗ chỉ rõ id bài và nơi cần thêm URL; không có iframe', () => {
     const out = html({ training: training(4), media: {} });
     expect(out).toContain('Khung video trống');

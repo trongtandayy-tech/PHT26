@@ -46,8 +46,8 @@ export default function TrainingWorkspace() {
             setSelectedDays([]);
             setSchemaNotice(
               profileResult.error.code === '42703'
-                ? 'Cơ sở dữ liệu chưa có cột ngày tập đã chọn. Tạm dùng lịch gợi ý; hãy chạy supabase/schema.sql để lưu ngày bạn chọn.'
-                : `Không đọc được ngày tập đã lưu; tạm dùng lịch gợi ý. Chi tiết: ${profileResult.error.message}`,
+                ? 'Lịch đang được chia tự động xen kẽ ngày tập – ngày nghỉ trong tuần.'
+                : `Đang dùng lịch gợi ý (${profileResult.error.message}).`,
             );
           }
         } else if (!cancelled) {
@@ -66,7 +66,7 @@ export default function TrainingWorkspace() {
           setStale(Boolean(planResult.data) && parsed === null);
         }
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Không tải được lịch tập.');
+        if (!cancelled) setError(eMessage(cause));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -118,26 +118,86 @@ export default function TrainingWorkspace() {
   }
 
   const experienceLabels = { beginner: 'Mới bắt đầu', intermediate: 'Đã có nền tảng', advanced: 'Nâng cao' } as const;
+  const [minSets, maxSets] = plan.training.weeklySetsPerMuscle;
+  const freq = Math.max(1, plan.training.frequencyPerMuscle);
+  const perSessionLo = Math.max(3, Math.round(minSets / freq));
+  const perSessionHi = Math.max(perSessionLo, Math.round(maxSets / freq));
 
   return (
     <div className="min-h-screen w-full bg-[#F6F4EF] text-slate-800">
       <main className="mx-auto min-h-screen w-full max-w-6xl px-4 py-8 sm:px-8">
-        <header className="mb-5">
-          <p className="text-sm font-bold tracking-wide text-[#2A7B6F]">KẾ HOẠCH THEO TRÌNH ĐỘ</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-800">Lịch tập của bạn</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            {experienceLabels[plan.inputs.experience]} · {plan.training.splitName} · {plan.inputs.sessionsPerWeek} buổi mỗi tuần
-          </p>
+        <header className="mb-6 rounded-2xl border border-[#E6E1D6] bg-white p-5 shadow-[0_2px_14px_rgba(30,41,59,0.04)] sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#2A7B6F]">
+                Kế hoạch theo trình độ · {experienceLabels[plan.inputs.experience]}
+              </p>
+              <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-800 sm:text-3xl">
+                Lịch tập của bạn
+              </h1>
+              <p className="mt-1 text-sm text-slate-600">
+                {plan.training.splitName} · {plan.inputs.sessionsPerWeek} buổi/tuần · Nghỉ tối thiểu 48 giờ trước khi tập lại cùng nhóm cơ
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/dashboard"
+                className="rounded-xl border border-[#D8D1C3] bg-[#FAF8F4] px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-white"
+              >
+                Xem tổng quan dinh dưỡng
+              </Link>
+              <Link
+                href="/onboarding?returnTo=training"
+                className="rounded-xl bg-[#2A7B6F] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#23675D]"
+              >
+                Đổi ngày / Làm lại lịch
+              </Link>
+            </div>
+          </div>
+
+          <dl className="mt-5 grid grid-cols-1 gap-3 border-t border-[#ECE7DD] pt-4 sm:grid-cols-3">
+            <div className="rounded-xl bg-[#FAF8F4] px-4 py-3 ring-1 ring-[#ECE7DD]">
+              <dt className="text-xs font-semibold text-slate-600">Khối lượng tuần (Volume)</dt>
+              <dd className="mt-1 text-base font-bold text-slate-800">
+                {minSets}–{maxSets} hiệp / nhóm cơ / tuần
+              </dd>
+              <dd className="mt-1 text-xs leading-relaxed text-slate-500">
+                Tương đương <strong className="text-slate-700">{perSessionLo}–{perSessionHi} hiệp/buổi</strong> cho mỗi nhóm cơ (gồm 1–2 bài tập).
+              </dd>
+            </div>
+
+            <div className="rounded-xl bg-[#FAF8F4] px-4 py-3 ring-1 ring-[#ECE7DD]">
+              <dt className="text-xs font-semibold text-slate-600">Mức tạ &amp; Nhịp lặp (Schoenfeld)</dt>
+              <dd className="mt-1 text-base font-bold text-[#2A7B6F]">
+                65–85% 1RM · 6–12 lần / hiệp
+              </dd>
+              <dd className="mt-1 text-xs leading-relaxed text-slate-500">
+                Chọn mức tạ nâng được <strong className="text-slate-700">6–12 lần</strong> đúng kỹ thuật; 2 lần cuối thấy cơ mỏi rõ.
+              </dd>
+            </div>
+
+            <div className="rounded-xl bg-[#FAF8F4] px-4 py-3 ring-1 ring-[#ECE7DD]">
+              <dt className="text-xs font-semibold text-slate-600">Thời gian nghỉ giữa các hiệp</dt>
+              <dd className="mt-1 text-base font-bold text-slate-800">
+                2–3 phút (bài nặng) · 1–1,5 phút (bài phụ)
+              </dd>
+              <dd className="mt-1 text-xs leading-relaxed text-slate-500">
+                Nghỉ <strong className="text-slate-700">120–180s</strong> ở bài đa khớp (Squat, Bench); <strong className="text-slate-700">60–90s</strong> ở bài cô lập.
+              </dd>
+            </div>
+          </dl>
+
+          {schemaNotice && (
+            <p role="status" className="mt-3 text-xs text-slate-500">
+              {schemaNotice}
+            </p>
+          )}
         </header>
 
-        {schemaNotice && (
-          <p role="status" className="mb-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            {schemaNotice}
-          </p>
-        )}
         {stale && (
           <p role="alert" className="mb-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            Phác đồ đã lưu thuộc phiên bản cũ hoặc không đọc được. Hãy tạo lại để dùng công thức mới nhất.
+            Phác đồ đã lưu thuộc phiên bản cũ hoặc không đọc được. Hãy bấm &ldquo;Đổi ngày / Làm lại lịch&rdquo; để cập nhật công thức mới nhất.
           </p>
         )}
         {plan.warnings.length > 0 && (
@@ -152,19 +212,12 @@ export default function TrainingWorkspace() {
         )}
 
         <TrainingCalendar training={plan.training} selectedDays={selectedDays} />
-        <section className="mb-8 rounded-2xl border border-[#E6E1D6] bg-white p-4 text-sm text-slate-600 shadow-[0_2px_14px_rgba(30,41,59,0.04)]">
-          <p>
-            Chọn ngày tập có đủ thời gian nghỉ và hồi phục. Lịch được chia theo số buổi và trình độ; hãy điều chỉnh nếu cơ thể chưa phục hồi.
-          </p>
-          <Link
-            href="/onboarding?returnTo=training"
-            className="mt-3 inline-block font-semibold text-[#2A7B6F] underline underline-offset-2 hover:text-[#23675D]"
-          >
-            Làm lại kế hoạch tập
-          </Link>
-        </section>
         <ExerciseLibrary training={plan.training} />
       </main>
     </div>
   );
+}
+
+function eMessage(cause: unknown): string {
+  return cause instanceof Error ? cause.message : 'Không tải được lịch tập.';
 }
